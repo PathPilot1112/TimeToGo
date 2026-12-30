@@ -742,7 +742,7 @@ SeatMapSpec resolveSeatMap(String? typeCodeOrName) {
 /// Real-world train coach seating & berth layouts verified across global operators.
 SeatMapSpec resolveTrainSeatMap(String? idOrName) {
   final raw = (idOrName ?? '').trim().toUpperCase();
-  bool hasAny(List<String> keys) => keys.any((k) => raw == k || raw.includes(k));
+  bool hasAny(List<String> keys) => keys.any((k) => raw == k || raw.contains(k));
 
   if (hasAny(['WAP7', 'WAP-7', 'WAP5', 'WAP-5', 'WAG12', 'WAG-12', 'WDP4', 'WDP-4', 'LOCO', 'LOCOMOTIVE'])) {
     return SeatMapSpec(

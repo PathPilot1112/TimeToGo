@@ -34,6 +34,7 @@ class AircraftSpec3D {
   final bool cockpitMask;
   final bool chevrons;
   final bool doubleDeck;
+  final String wingMount; // 'low', 'mid', 'high'
 
   const AircraftSpec3D({
     required this.typeCode,
@@ -53,6 +54,7 @@ class AircraftSpec3D {
     this.cockpitMask = false,
     this.chevrons = false,
     this.doubleDeck = false,
+    this.wingMount = 'low',
   });
 }
 
@@ -85,11 +87,11 @@ AircraftSpec3D resolveAircraftSpec3D(String? typeCode, {double? altM}) {
     'B738': AircraftSpec3D(typeCode: 'B738', label: 'Boeing 737-800', lengthM: 39.5, wingspanM: 35.8, fuselageWidthM: 3.8, tailHeightM: 12.5, engineCount: 2, engineDiameterM: 1.55, wingletStyle: 'sharklet', wingSweepDeg: 25),
     'CRJ9': AircraftSpec3D(typeCode: 'CRJ9', label: 'Bombardier CRJ-900', lengthM: 36.2, wingspanM: 24.8, fuselageWidthM: 2.7, tailHeightM: 7.5, engineCount: 2, engineDiameterM: 1.25, engineMount: 'rear', tailType: 't-tail', wingletStyle: 'sharklet', wingSweepDeg: 24),
     'E190': AircraftSpec3D(typeCode: 'E190', label: 'Embraer E190', lengthM: 36.2, wingspanM: 28.7, fuselageWidthM: 3.0, tailHeightM: 10.6, engineCount: 2, engineDiameterM: 1.5, wingletStyle: 'sharklet', wingSweepDeg: 23),
-    'AT76': AircraftSpec3D(typeCode: 'AT76', label: 'ATR 72-600', lengthM: 27.2, wingspanM: 27.1, fuselageWidthM: 2.8, tailHeightM: 7.7, engineCount: 2, engineDiameterM: 1.05, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4),
-    'DH8D': AircraftSpec3D(typeCode: 'DH8D', label: 'Dash 8 Q400', lengthM: 32.8, wingspanM: 28.4, fuselageWidthM: 2.7, tailHeightM: 8.3, engineCount: 2, engineDiameterM: 1.15, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4),
-    'C172': AircraftSpec3D(typeCode: 'C172', label: 'Cessna 172', lengthM: 8.3, wingspanM: 11.0, fuselageWidthM: 1.3, tailHeightM: 2.7, engineCount: 1, engineDiameterM: 0.7, engineType: 'piston', engineMount: 'nose', wingletStyle: 'none', wingSweepDeg: 2),
-    'F18': AircraftSpec3D(typeCode: 'F18', label: 'F/A-18 Hornet', lengthM: 18.3, wingspanM: 13.6, fuselageWidthM: 2.3, tailHeightM: 4.9, engineCount: 2, engineDiameterM: 1.05, engineType: 'fighter', engineMount: 'rear', tailType: 'twin-fin', wingletStyle: 'none', wingSweepDeg: 35),
-    'H145': AircraftSpec3D(typeCode: 'H145', label: 'Airbus H145', lengthM: 13.6, wingspanM: 11.0, fuselageWidthM: 1.9, tailHeightM: 3.9, engineCount: 2, engineDiameterM: 11.0, engineType: 'rotor', engineMount: 'rotor', wingletStyle: 'none', wingSweepDeg: 0),
+    'AT76': AircraftSpec3D(typeCode: 'AT76', label: 'ATR 72-600', lengthM: 27.2, wingspanM: 27.1, fuselageWidthM: 2.8, tailHeightM: 7.7, engineCount: 2, engineDiameterM: 1.05, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4, wingMount: 'high'),
+    'DH8D': AircraftSpec3D(typeCode: 'DH8D', label: 'Dash 8 Q400', lengthM: 32.8, wingspanM: 28.4, fuselageWidthM: 2.7, tailHeightM: 8.3, engineCount: 2, engineDiameterM: 1.15, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4, wingMount: 'high'),
+    'C172': AircraftSpec3D(typeCode: 'C172', label: 'Cessna 172', lengthM: 8.3, wingspanM: 11.0, fuselageWidthM: 1.3, tailHeightM: 2.7, engineCount: 1, engineDiameterM: 0.7, engineType: 'piston', engineMount: 'nose', wingletStyle: 'none', wingSweepDeg: 2, wingMount: 'high'),
+    'F18': AircraftSpec3D(typeCode: 'F18', label: 'F/A-18 Hornet', lengthM: 18.3, wingspanM: 13.6, fuselageWidthM: 2.3, tailHeightM: 4.9, engineCount: 2, engineDiameterM: 1.05, engineType: 'fighter', engineMount: 'rear', tailType: 'twin-fin', wingletStyle: 'none', wingSweepDeg: 35, wingMount: 'mid'),
+    'H145': AircraftSpec3D(typeCode: 'H145', label: 'Airbus H145', lengthM: 13.6, wingspanM: 11.0, fuselageWidthM: 1.9, tailHeightM: 3.9, engineCount: 2, engineDiameterM: 11.0, engineType: 'rotor', engineMount: 'rotor', wingletStyle: 'none', wingSweepDeg: 0, wingMount: 'high'),
   };
   if (table.containsKey(code)) return table[code]!;
   if (code.startsWith('A38')) return table['A388']!;
