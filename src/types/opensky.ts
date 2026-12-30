@@ -112,6 +112,13 @@ export interface OpenSkyFlight {
   estArrivalAirportVertDistance: number | null;
   departureAirportCandidatesCount: number;
   arrivalAirportCandidatesCount: number;
+  statusLabel?: string;
+  typeCode?: string | null;
+  registration?: string | null;
+  altitudeFt?: number | null;
+  speedKts?: number | null;
+  isLive?: boolean;
+  source?: string | null;
 }
 
 export interface OpenSkyStatus {

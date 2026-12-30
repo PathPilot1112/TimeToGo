@@ -664,7 +664,56 @@ async function startServer() {
     }
   });
 
-  // 6. Airport arrivals / departures: GET /flights/arrival | /flights/departure (max 2 days)
+  const resolveVerifiedRouteServer = async (
+    callsign: string
+  ): Promise<{ orig: string | null; dest: string | null } | null> => {
+    const cs = callsign.trim().toUpperCase();
+    if (!/^[A-Z0-9]{3,8}$/.test(cs)) return null;
+    try {
+      const resp = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo/1.0' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (resp.ok) {
+        const json = (await resp.json()) as {
+          response?: {
+            flightroute?: {
+              origin?: { icao_code?: string };
+              destination?: { icao_code?: string };
+            };
+          };
+        };
+        const fr = json?.response?.flightroute;
+        if (fr) {
+          const orig = fr.origin?.icao_code?.trim().toUpperCase() || null;
+          const dest = fr.destination?.icao_code?.trim().toUpperCase() || null;
+          if (orig || dest) return { orig, dest };
+        }
+      }
+    } catch {
+      // Fall through to hexdb
+    }
+    try {
+      const resp = await fetch(`https://hexdb.io/api/v1/route/icao/${encodeURIComponent(cs)}`, {
+        headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo/1.0' },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (resp.ok) {
+        const json = (await resp.json()) as { route?: string };
+        if (typeof json.route === 'string' && json.route.includes('-')) {
+          const parts = json.route.split('-').map((p) => p.trim().toUpperCase()).filter(Boolean);
+          if (parts.length >= 2) {
+            return { orig: parts[0], dest: parts[parts.length - 1] };
+          }
+        }
+      }
+    } catch {
+      // Ignore route miss
+    }
+    return null;
+  };
+
+  // 6. Airport arrivals / departures: GET /flights/arrival | /flights/departure (OpenSky + Live ADS-B terminal failover)
   const handleAirportFlights = (kind: 'arrival' | 'departure') => async (req: Request, res: Response) => {
     try {
       const airport = typeof req.query.airport === 'string' ? req.query.airport.trim().toUpperCase() : '';
@@ -674,44 +723,170 @@ async function startServer() {
       }
 
       const now = Math.floor(Date.now() / 1000);
-      // OpenSky batch-processes flight history overnight; default to previous 24h window
       const defaultEnd = now - 3600 * 6;
       const end = Math.floor(parseFiniteNum(req.query.end) ?? defaultEnd);
       const beginRaw = Math.floor(parseFiniteNum(req.query.begin) ?? end - 86400);
       const begin = Math.max(end - 172800, Math.min(beginRaw, end - 300));
 
-      const params = new URLSearchParams({
-        airport,
-        begin: String(begin),
-        end: String(end),
-      });
+      let history: Array<Record<string, unknown>> = [];
+      let osMeta: { remaining: number | null; cached: boolean; authMode: string } = {
+        remaining: null,
+        cached: false,
+        authMode: 'anonymous',
+      };
 
-      const result = await fetchOpenSky(`/flights/${kind}`, params, 300000, false);
-      if (result.status === 404) {
-        res.json({ airport, kind, flights: [], meta: { remaining: result.remaining, authMode: result.authMode } });
-        return;
-      }
-      if (result.status !== 200 || !result.data) {
-        res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
-          error: result.error ?? `Failed to fetch airport ${kind}s.`,
-          remaining: result.remaining,
-          retryAfter: result.retryAfter,
+      try {
+        const recentParams = new URLSearchParams({
+          airport,
+          begin: String(Math.max(end - 3600 * 12, now - 3600 * 12)),
+          end: String(now),
         });
-        return;
+        const recent = await fetchOpenSky(`/flights/${kind}`, recentParams, 180000, false);
+        osMeta = { remaining: recent.remaining, cached: recent.cached, authMode: recent.authMode };
+        if (recent.status === 200 && Array.isArray(recent.data) && recent.data.length > 0) {
+          history = recent.data.slice(0, 24) as Array<Record<string, unknown>>;
+        } else {
+          const histParams = new URLSearchParams({
+            airport,
+            begin: String(begin),
+            end: String(end),
+          });
+          const hist = await fetchOpenSky(`/flights/${kind}`, histParams, 300000, false);
+          osMeta = { remaining: hist.remaining, cached: hist.cached, authMode: hist.authMode };
+          if (hist.status === 200 && Array.isArray(hist.data)) {
+            history = hist.data.slice(0, 24) as Array<Record<string, unknown>>;
+          }
+        }
+      } catch {
+        // Proceed with live terminal ADS-B board
       }
 
-      const flights = Array.isArray(result.data) ? result.data.slice(0, 40) : [];
+      const historyLabeled = history.map((f) => ({
+        ...f,
+        statusLabel: kind === 'arrival' ? 'LOGGED ARR' : 'LOGGED DEP',
+        isLive: false,
+        source: 'opensky',
+      }));
+
+      // Supplement / failover with real live ADS-B terminal traffic
+      const liveBoard: Array<Record<string, unknown>> = [];
+      try {
+        await airportDb.ensureLoaded();
+        const apt = airportDb.getBasic(airport);
+        if (apt) {
+          const dLat = 90 / 111;
+          const cosLat = Math.max(0.2, Math.abs(Math.cos((apt.lat * Math.PI) / 180)));
+          const dLon = 90 / (111 * cosLat);
+          const bbox = {
+            lamin: clampLat(apt.lat - dLat),
+            lomin: clampLon(apt.lon - dLon),
+            lamax: clampLat(apt.lat + dLat),
+            lomax: clampLon(apt.lon + dLon),
+          };
+          const osParams = new URLSearchParams({
+            lamin: bbox.lamin.toFixed(4),
+            lomin: bbox.lomin.toFixed(4),
+            lamax: bbox.lamax.toFixed(4),
+            lomax: bbox.lomax.toFixed(4),
+          });
+          const liveRes = await flightProviderManager.fetchStatesWithFailover({
+            bbox,
+            icao24: null,
+            fetchOpenSkyStates: () =>
+              fetchOpenSky('/states/all', osParams, 12000, false).catch(() => ({
+                status: 502,
+                data: null,
+                remaining: null,
+                retryAfter: null,
+                cached: false,
+                authMode: 'anonymous' as const,
+                error: 'OpenSky unreachable.',
+              })),
+            normalizeOpenSkyRow: normalizeStateVector,
+          });
+
+          const haversine = (la1: number, lo1: number, la2: number, lo2: number) => {
+            const R = 6371;
+            const dLa = ((la2 - la1) * Math.PI) / 180;
+            const dLo = ((lo2 - lo1) * Math.PI) / 180;
+            const a =
+              Math.sin(dLa / 2) ** 2 +
+              Math.cos((la1 * Math.PI) / 180) * Math.cos((la2 * Math.PI) / 180) * Math.sin(dLo / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          };
+
+          const candidates: Array<{ s: (typeof liveRes.states)[number]; d: number; status: string }> = [];
+          for (const s of liveRes.states) {
+            if (s.latitude == null || s.longitude == null) continue;
+            const d = haversine(apt.lat, apt.lon, s.latitude, s.longitude);
+            if (d > 90) continue;
+            const altM = s.baro_altitude ?? s.geo_altitude ?? 0;
+            const vr = s.vertical_rate ?? 0;
+            const spd = s.velocity ?? 0;
+            if (kind === 'arrival') {
+              if (!s.on_ground && altM < 9500 && (vr < -1.2 || (d < 24 && altM < 1800 && vr <= 0.6))) {
+                candidates.push({ s, d, status: d < 18 && altM < 1200 ? 'FINAL' : 'APPROACH' });
+              } else if (s.on_ground && d < 8 && spd >= 1 && spd <= 14) {
+                candidates.push({ s, d, status: 'LANDED' });
+              }
+            } else {
+              if (!s.on_ground && altM < 9500 && (vr > 1.2 || (d < 20 && altM < 1800 && vr >= -0.4))) {
+                candidates.push({ s, d, status: altM < 1400 ? 'TAKEOFF' : 'CLIMBING' });
+              } else if (s.on_ground && d < 8 && spd > 2) {
+                candidates.push({ s, d, status: 'TAXI/DEP' });
+              }
+            }
+          }
+
+          candidates.sort((a, b) => a.d - b.d);
+          const top = candidates.slice(0, 12);
+          const routes = await Promise.all(
+            top.map((item) =>
+              item.s.callsign && item.s.callsign.trim()
+                ? resolveVerifiedRouteServer(item.s.callsign.trim())
+                : Promise.resolve(null)
+            )
+          );
+
+          for (let i = 0; i < top.length; i++) {
+            const { s, status } = top[i];
+            const rt = routes[i];
+            const ts = s.last_contact > 0 ? s.last_contact : now;
+            liveBoard.push({
+              icao24: s.icao24,
+              firstSeen: ts,
+              estDepartureAirport: rt?.orig ?? null,
+              lastSeen: ts,
+              estArrivalAirport: rt?.dest ?? null,
+              callsign: s.callsign?.trim() || null,
+              estDepartureAirportHorizDistance: null,
+              estDepartureAirportVertDistance: null,
+              estArrivalAirportHorizDistance: null,
+              estArrivalAirportVertDistance: null,
+              departureAirportCandidatesCount: rt?.orig ? 1 : 0,
+              arrivalAirportCandidatesCount: rt?.dest ? 1 : 0,
+              statusLabel: status,
+              typeCode: s.typeCode ?? null,
+              registration: s.registration ?? null,
+              altitudeFt: s.baro_altitude != null ? Math.round(s.baro_altitude * 3.28084) : null,
+              speedKts: s.velocity != null ? Math.round(s.velocity * 1.94384) : null,
+              isLive: true,
+              source: s.source,
+            });
+          }
+        }
+      } catch {
+        // Ignore live terminal enrichment failure
+      }
+
+      const flights = [...liveBoard, ...historyLabeled].slice(0, 32);
       res.json({
         airport,
         kind,
         begin,
         end,
         flights,
-        meta: {
-          remaining: result.remaining,
-          cached: result.cached,
-          authMode: result.authMode,
-        },
+        meta: osMeta,
       });
     } catch {
       res.status(502).json({ error: `Unable to fetch airport ${kind} records.` });

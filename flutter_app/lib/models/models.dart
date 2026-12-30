@@ -164,6 +164,14 @@ class OpenSkyFlight {
   final int lastSeen;
   final String? estArrivalAirport;
   final String? callsign;
+  final String? typeCode;
+  final String? registration;
+  final int? altitudeFt;
+  final int? speedKts;
+  final int? verticalRateFpm;
+  final String? statusLabel;
+  final String? source;
+  final bool isLive;
 
   const OpenSkyFlight({
     required this.icao24,
@@ -172,6 +180,14 @@ class OpenSkyFlight {
     required this.lastSeen,
     this.estArrivalAirport,
     this.callsign,
+    this.typeCode,
+    this.registration,
+    this.altitudeFt,
+    this.speedKts,
+    this.verticalRateFpm,
+    this.statusLabel,
+    this.source,
+    this.isLive = false,
   });
 
   factory OpenSkyFlight.fromJson(Map<String, dynamic> j) => OpenSkyFlight(
@@ -181,6 +197,14 @@ class OpenSkyFlight {
         lastSeen: (j['lastSeen'] as num?)?.toInt() ?? 0,
         estArrivalAirport: j['estArrivalAirport'] as String?,
         callsign: (j['callsign'] as String?)?.trim(),
+        typeCode: j['typeCode'] as String?,
+        registration: j['registration'] as String?,
+        altitudeFt: (j['altitudeFt'] as num?)?.toInt(),
+        speedKts: (j['speedKts'] as num?)?.toInt(),
+        verticalRateFpm: (j['verticalRateFpm'] as num?)?.toInt(),
+        statusLabel: j['statusLabel'] as String?,
+        source: j['source'] as String?,
+        isLive: j['isLive'] as bool? ?? false,
       );
 }
 

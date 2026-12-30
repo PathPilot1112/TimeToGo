@@ -764,7 +764,17 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                 <div className="flex flex-col gap-1 max-h-60 overflow-y-auto">
                   {(boardTab === 'departures' ? depFlights : arrFlights).map((fl, idx) => {
                     const ts = boardTab === 'departures' ? fl.firstSeen : fl.lastSeen;
-                    const hhmm = ts ? new Date(ts * 1000).toISOString().slice(11, 16) + 'Z' : '—';
+                    const hhmm = fl.isLive
+                      ? 'LIVE'
+                      : ts
+                        ? new Date(ts * 1000).toISOString().slice(11, 16) + 'Z'
+                        : '—';
+                    const routeStr =
+                      fl.estDepartureAirport || fl.estArrivalAirport
+                        ? `${fl.estDepartureAirport || '—'} → ${fl.estArrivalAirport || '—'}`
+                        : fl.isLive
+                          ? 'LIVE TERMINAL'
+                          : '— → —';
                     return (
                       <button
                         key={`${fl.icao24}-${ts}-${idx}`}
@@ -780,9 +790,23 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                               <PlaneLanding className="w-3 h-3 text-orange-600 shrink-0" />
                             )}
                             <span>{fl.callsign?.trim() || fl.icao24.toUpperCase()}</span>
+                            {fl.statusLabel && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                                  fl.isLive
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200 text-slate-700'
+                                }`}
+                              >
+                                {fl.statusLabel}
+                              </span>
+                            )}
                           </div>
-                          <div className="font-mono text-[10px] text-[#4B5563]">
-                            {fl.estDepartureAirport || '????'} → {fl.estArrivalAirport || '????'} · {hhmm}
+                          <div className="font-mono text-[10px] text-[#4B5563] truncate">
+                            {routeStr}
+                            {fl.typeCode ? ` · ${fl.typeCode}` : ''}
+                            {fl.altitudeFt != null ? ` · ${fl.altitudeFt}ft` : ''}
+                            {` · ${hhmm}`}
                           </div>
                         </div>
                         <ArrowUpRight className="w-3.5 h-3.5 text-[#374151] shrink-0" />

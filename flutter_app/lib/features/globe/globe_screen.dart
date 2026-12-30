@@ -15,6 +15,7 @@ import '../../utils/geo_utils.dart';
 import '../flights/test_flights_repository.dart' show kGlobeAirports;
 import 'aircraft_3d_preview.dart';
 import 'globe_controller.dart';
+import 'native_filament_demo_screen.dart';
 
 /// High-performance native Flutter 3D Earth Globe linked to real live flights.
 ///
@@ -768,6 +769,20 @@ class _GlobeScreenState extends State<GlobeScreen>
                         icon: Icons.layers_outlined,
                         tooltip: 'Engine evaluation',
                         onTap: _showEngineEvaluationSheet,
+                      ),
+                      const SizedBox(height: 8),
+                      _ControlButton(
+                        icon: Icons.deployed_code_outlined,
+                        tooltip: 'Native Filament C++ 3D',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => NativeFilamentDemoScreen(
+                                liveAircraft: _controller.aircraft,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

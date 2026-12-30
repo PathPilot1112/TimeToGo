@@ -100,13 +100,29 @@ class _Airports3DScreenState extends State<Airports3DScreen>
     setState(() => _boardLoading = true);
     try {
       final results = await Future.wait([
-        widget.openSky.fetchAirportFlights(airportIcao: _airport.icao, arrivals: false).catchError((_) => <OpenSkyFlight>[]),
-        widget.openSky.fetchAirportFlights(airportIcao: _airport.icao, arrivals: true).catchError((_) => <OpenSkyFlight>[]),
+        widget.openSky
+            .fetchAirportFlights(
+              airportIcao: _airport.icao,
+              arrivals: false,
+              lat: _airport.lat,
+              lon: _airport.lon,
+              nearbyStates: widget.states,
+            )
+            .catchError((_) => <OpenSkyFlight>[]),
+        widget.openSky
+            .fetchAirportFlights(
+              airportIcao: _airport.icao,
+              arrivals: true,
+              lat: _airport.lat,
+              lon: _airport.lon,
+              nearbyStates: widget.states,
+            )
+            .catchError((_) => <OpenSkyFlight>[]),
       ]);
       if (!mounted) return;
       setState(() {
-        _depBoard = results[0].take(16).toList();
-        _arrBoard = results[1].take(16).toList();
+        _depBoard = results[0].take(20).toList();
+        _arrBoard = results[1].take(20).toList();
       });
     } finally {
       if (mounted) setState(() => _boardLoading = false);
@@ -632,8 +648,8 @@ class _Airports3DScreenState extends State<Airports3DScreen>
       return Center(
         child: Text(
           isArrival
-              ? 'No recent arrivals logged for ${_airport.iata}.'
-              : 'No recent departures logged for ${_airport.iata}.',
+              ? 'No active arrivals detected around ${_airport.iata}.'
+              : 'No active departures detected around ${_airport.iata}.',
           style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 11.5),
         ),
       );
@@ -644,41 +660,92 @@ class _Airports3DScreenState extends State<Airports3DScreen>
       separatorBuilder: (_, __) => const SizedBox(height: 5),
       itemBuilder: (_, i) {
         final fl = list[i];
+        final isSel = fl.icao24 == _selectedIcao;
         final ts = isArrival ? fl.lastSeen : fl.firstSeen;
         final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000, isUtc: true);
         final hhmm = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}Z';
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2D333C),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF4B5563)),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isArrival ? Icons.flight_land : Icons.flight_takeoff,
-                size: 16,
-                color: isArrival ? const Color(0xFFFDBA74) : const Color(0xFF6EE7B7),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      (fl.callsign?.trim().isNotEmpty ?? false) ? fl.callsign!.trim() : fl.icao24.toUpperCase(),
-                      style: monoStyle(fontSize: 12, color: Colors.white),
-                    ),
-                    Text(
-                      '${fl.estDepartureAirport ?? '????'} → ${fl.estArrivalAirport ?? '????'}',
-                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
-                    ),
-                  ],
+        final routeStr = (fl.estDepartureAirport != null || fl.estArrivalAirport != null)
+            ? '${fl.estDepartureAirport ?? '—'} → ${fl.estArrivalAirport ?? '—'}'
+            : (fl.isLive ? 'LIVE RADAR' : '— → —');
+        final details = <String>[
+          routeStr,
+          if (fl.typeCode != null && fl.typeCode!.isNotEmpty) fl.typeCode!,
+          if (fl.altitudeFt != null) '${fl.altitudeFt}ft',
+          if (fl.speedKts != null) '${fl.speedKts}kt',
+        ].join(' · ');
+
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _selectedIcao = fl.icao24),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isSel ? const Color(0xFF4B5563) : const Color(0xFF2D333C),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: isSel ? Colors.amberAccent : const Color(0xFF4B5563)),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isArrival ? Icons.flight_land : Icons.flight_takeoff,
+                  size: 16,
+                  color: isArrival ? const Color(0xFFFDBA74) : const Color(0xFF6EE7B7),
                 ),
-              ),
-              Text(hhmm, style: monoStyle(fontSize: 11, color: const Color(0xFFE5E7EB))),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            (fl.callsign?.trim().isNotEmpty ?? false)
+                                ? fl.callsign!.trim()
+                                : fl.icao24.toUpperCase(),
+                            style: monoStyle(fontSize: 12, color: Colors.white),
+                          ),
+                          if (fl.statusLabel != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: fl.isLive
+                                    ? const Color(0xFF065F46)
+                                    : const Color(0xFF374151),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                fl.statusLabel!,
+                                style: const TextStyle(
+                                  color: Color(0xFFECFDF5),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        details,
+                        style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 10.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  fl.isLive ? 'LIVE' : hhmm,
+                  style: monoStyle(
+                    fontSize: 10.5,
+                    color: fl.isLive ? const Color(0xFF6EE7B7) : const Color(0xFFE5E7EB),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

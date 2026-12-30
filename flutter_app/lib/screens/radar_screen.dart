@@ -520,11 +520,15 @@ class _RadarScreenState extends State<RadarScreen> {
   Future<void> _loadAirportBoard(String icao) async {
     final code = icao.trim().toUpperCase();
     if (!RegExp(r'^[A-Z0-9]{4}$').hasMatch(code)) return;
+    final apt = _selectedGlobalAirport;
     setState(() => _airportLoading = true);
     try {
       final list = await widget.openSky.fetchAirportFlights(
         airportIcao: code,
         arrivals: _showArrivals,
+        lat: apt?.icao == code ? apt?.lat : null,
+        lon: apt?.icao == code ? apt?.lon : null,
+        nearbyStates: widget.states,
       );
       if (!mounted || _selectedGlobalAirport?.icao != code) return;
       setState(() {
@@ -2506,38 +2510,80 @@ class _RadarScreenState extends State<RadarScreen> {
               else if (_airportFlights.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Text('No overnight records found for this window.',
+                  child: Text('No active arrivals or departures found right now for this airport.',
                       style: TextStyle(fontSize: 12.5, color: TimeToGoColors.slateMuted)),
                 )
               else
                 ..._airportFlights.map(
-                  (f) => Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: TimeToGoColors.porcelain,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${f.callsign?.isNotEmpty == true ? f.callsign : f.icao24.toUpperCase()}  ${f.estDepartureAirport ?? '????'} → ${f.estArrivalAirport ?? '????'}',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  (f) {
+                    final routeText = (f.estDepartureAirport != null || f.estArrivalAirport != null)
+                        ? '${f.estDepartureAirport ?? '—'} → ${f.estArrivalAirport ?? '—'}'
+                        : (f.isLive ? 'LIVE TERMINAL' : '— → —');
+                    final telemetry = <String>[
+                      if (f.typeCode != null && f.typeCode!.isNotEmpty) f.typeCode!,
+                      if (f.altitudeFt != null) '${f.altitudeFt} ft',
+                      if (f.speedKts != null) '${f.speedKts} kt',
+                      if (!f.isLive) formatDateHm(_showArrivals ? f.lastSeen : f.firstSeen),
+                    ].join(' · ');
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: TimeToGoColors.porcelain,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      f.callsign?.isNotEmpty == true ? f.callsign! : f.icao24.toUpperCase(),
+                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    if (f.statusLabel != null)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: f.isLive
+                                              ? const Color(0xFFDCFCE7)
+                                              : const Color(0xFFE2E8F0),
+                                          borderRadius: BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          f.statusLabel!,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: f.isLive
+                                                ? const Color(0xFF166534)
+                                                : TimeToGoColors.slateMuted,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$routeText${telemetry.isNotEmpty ? ' · $telemetry' : ''}',
+                                  style: monoStyle(fontSize: 10.5, color: TimeToGoColors.slateMuted),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            Text(
-                              formatDateHm(_showArrivals ? f.lastSeen : f.firstSeen),
-                              style: monoStyle(fontSize: 11, color: TimeToGoColors.slateMuted),
-                            ),
-                          ],
-                        ),
-                        Text(f.icao24.toUpperCase(), style: monoStyle(fontSize: 11, color: TimeToGoColors.royalBlue)),
-                      ],
-                    ),
-                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(f.icao24.toUpperCase(), style: monoStyle(fontSize: 11, color: TimeToGoColors.royalBlue)),
+                        ],
+                      ),
+                    );
+                  },
                 ),
             ],
           ),

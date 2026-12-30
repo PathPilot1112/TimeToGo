@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
 
@@ -921,17 +922,69 @@ class OpenSkyService {
     return flights.take(8).toList();
   }
 
+  Future<({String? orig, String? dest})?> _fetchVerifiedRouteCodes(String callsign) async {
+    final cs = callsign.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9]{3,8}$').hasMatch(cs)) return null;
+    try {
+      final res = await http
+          .get(
+            Uri.parse('https://api.adsbdb.com/v0/callsign/$cs'),
+            headers: const {'User-Agent': 'TimeToGo-FlightTracker/1.0', 'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final fr = (json['response'] as Map<String, dynamic>?)?['flightroute'] as Map<String, dynamic>?;
+        if (fr != null) {
+          final orig = (fr['origin'] as Map<String, dynamic>?)?['icao_code'] as String?;
+          final dest = (fr['destination'] as Map<String, dynamic>?)?['icao_code'] as String?;
+          if ((orig != null && orig.isNotEmpty) || (dest != null && dest.isNotEmpty)) {
+            return (orig: orig?.toUpperCase(), dest: dest?.toUpperCase());
+          }
+        }
+      }
+    } catch (_) {}
+
+    try {
+      final res = await http
+          .get(
+            Uri.parse('https://hexdb.io/api/v1/route/icao/$cs'),
+            headers: const {'User-Agent': 'TimeToGo-FlightTracker/1.0', 'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final json = jsonDecode(res.body) as Map<String, dynamic>;
+        final routeStr = json['route'] as String?;
+        if (routeStr != null && routeStr.contains('-')) {
+          final parts = routeStr
+              .split('-')
+              .map((p) => p.trim().toUpperCase())
+              .where((p) => p.isNotEmpty)
+              .toList();
+          if (parts.length >= 2) {
+            return (orig: parts.first, dest: parts.last);
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<List<OpenSkyFlight>> fetchAirportFlights({
     required String airportIcao,
     required bool arrivals,
+    double? lat,
+    double? lon,
+    List<AircraftState>? nearbyStates,
   }) async {
-    if (_isInCooldown('opensky')) return const [];
+    final code = airportIcao.trim().toUpperCase();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final ep = arrivals ? 'arrival' : 'departure';
+    final history = <OpenSkyFlight>[];
 
     Future<List<OpenSkyFlight>> queryWindow(int begin, int end) async {
       final uri = Uri.parse('$_apiBase/flights/$ep').replace(queryParameters: {
-        'airport': airportIcao.toUpperCase(),
+        'airport': code,
         'begin': '$begin',
         'end': '$end',
       });
@@ -941,16 +994,141 @@ class OpenSkyService {
       final flights = list
           .whereType<Map<String, dynamic>>()
           .map(OpenSkyFlight.fromJson)
+          .map((f) => OpenSkyFlight(
+                icao24: f.icao24,
+                firstSeen: f.firstSeen,
+                estDepartureAirport: f.estDepartureAirport,
+                lastSeen: f.lastSeen,
+                estArrivalAirport: f.estArrivalAirport,
+                callsign: f.callsign,
+                statusLabel: arrivals ? 'LOGGED ARR' : 'LOGGED DEP',
+                source: 'opensky',
+                isLive: false,
+              ))
           .toList();
       flights.sort((a, b) => arrivals
           ? b.lastSeen.compareTo(a.lastSeen)
           : b.firstSeen.compareTo(a.firstSeen));
-      return flights.take(30).toList();
+      return flights.take(24).toList();
     }
 
-    // Try recent 12h window first for live schedules, then fall back to the overnight batch window
-    final recent = await queryWindow(now - 3600 * 12, now);
-    if (recent.isNotEmpty) return recent;
-    return queryWindow(now - 3600 * 30, now - 3600 * 6);
+    if (!_isInCooldown('opensky')) {
+      try {
+        final recent = await queryWindow(now - 3600 * 12, now);
+        if (recent.isNotEmpty) {
+          history.addAll(recent);
+        } else {
+          final overnight = await queryWindow(now - 3600 * 30, now - 3600 * 6);
+          history.addAll(overnight);
+        }
+      } catch (_) {}
+    }
+
+    // Supplement / failover with real live terminal-area ADS-B traffic when coords are provided
+    final liveEntries = <OpenSkyFlight>[];
+    if (lat != null && lon != null) {
+      List<AircraftState> terminalPool = nearbyStates ?? const [];
+      var activeSrc = activeProvider;
+      if (terminalPool.isEmpty) {
+        try {
+          final dLat = 95.0 / 111.0;
+          final cosLat = math.cos(lat * math.pi / 180.0).abs().clamp(0.2, 1.0);
+          final dLon = 95.0 / (111.0 * cosLat);
+          final liveRes = await fetchStates(
+            bounds: GeoBounds(
+              lamin: (lat - dLat).clamp(-89.9, 89.9),
+              lomin: (lon - dLon).clamp(-179.9, 179.9),
+              lamax: (lat + dLat).clamp(-89.9, 89.9),
+              lomax: (lon + dLon).clamp(-179.9, 179.9),
+            ),
+            maxHubs: 1,
+          );
+          terminalPool = liveRes.states;
+          activeSrc = liveRes.activeProvider;
+        } catch (_) {}
+      }
+
+      double distKm(double la1, double lo1, double la2, double lo2) {
+        const r = 6371.0;
+        final dLa = (la2 - la1) * math.pi / 180.0;
+        final dLo = (lo2 - lo1) * math.pi / 180.0;
+        final a = math.sin(dLa / 2) * math.sin(dLa / 2) +
+            math.cos(la1 * math.pi / 180.0) *
+                math.cos(la2 * math.pi / 180.0) *
+                math.sin(dLo / 2) *
+                math.sin(dLo / 2);
+        return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+      }
+
+      final scored = <({AircraftState s, double d, String status})>[];
+      for (final s in terminalPool) {
+        if (s.latitude == null || s.longitude == null) continue;
+        final d = distKm(lat, lon, s.latitude!, s.longitude!);
+        if (d > 90) continue;
+        final altM = s.baroAltitude ?? s.geoAltitude ?? 0;
+        final vr = s.verticalRate ?? 0;
+        final spd = s.velocity ?? 0;
+
+        if (arrivals) {
+          if (!s.onGround && altM < 9500 && (vr < -1.2 || (d < 24 && altM < 1800 && vr <= 0.6))) {
+            scored.add((s: s, d: d, status: d < 18 && altM < 1200 ? 'FINAL' : 'APPROACH'));
+          } else if (s.onGround && d < 8 && spd >= 1 && spd <= 14) {
+            scored.add((s: s, d: d, status: 'LANDED'));
+          }
+        } else {
+          if (!s.onGround && altM < 9500 && (vr > 1.2 || (d < 20 && altM < 1800 && vr >= -0.4))) {
+            scored.add((s: s, d: d, status: altM < 1400 ? 'TAKEOFF' : 'CLIMBING'));
+          } else if (s.onGround && d < 8 && spd > 2) {
+            scored.add((s: s, d: d, status: 'TAXI/DEP'));
+          }
+        }
+      }
+
+      scored.sort((a, b) => a.d.compareTo(b.d));
+      final top = scored.take(12).toList();
+      final routeFutures = top.map((item) async {
+        final cs = item.s.callsign?.trim() ?? '';
+        if (cs.isEmpty) return null;
+        return _fetchVerifiedRouteCodes(cs);
+      }).toList();
+      final routes = await Future.wait(routeFutures);
+
+      for (var i = 0; i < top.length; i++) {
+        final item = top[i];
+        final s = item.s;
+        final r = routes[i];
+        final altFt = s.baroAltitude != null ? (s.baroAltitude! * 3.28084).round() : null;
+        final spdKts = s.velocity != null ? (s.velocity! * 1.94384).round() : null;
+        final vRateFpm = s.verticalRate != null ? (s.verticalRate! * 196.8504).round() : null;
+        final ts = s.lastContact > 0 ? s.lastContact : now;
+        liveEntries.add(
+          OpenSkyFlight(
+            icao24: s.icao24,
+            firstSeen: ts,
+            // Only display verified origin/destination codes; never invent from heading/location
+            estDepartureAirport: r?.orig,
+            lastSeen: ts,
+            estArrivalAirport: r?.dest,
+            callsign: s.callsign?.trim(),
+            typeCode: s.typeCode,
+            registration: s.registration,
+            altitudeFt: altFt,
+            speedKts: spdKts,
+            verticalRateFpm: vRateFpm,
+            statusLabel: item.status,
+            source: activeSrc,
+            isLive: true,
+          ),
+        );
+      }
+    }
+
+    final seen = <String>{};
+    final merged = <OpenSkyFlight>[];
+    for (final f in [...liveEntries, ...history]) {
+      final k = '${f.icao24}-${f.isLive ? 'live' : f.firstSeen}';
+      if (seen.add(k)) merged.add(f);
+    }
+    return merged.take(28).toList();
   }
 }
