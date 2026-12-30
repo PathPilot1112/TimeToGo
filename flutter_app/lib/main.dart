@@ -14,6 +14,7 @@ import 'screens/radar_screen.dart';
 import 'screens/trains_screen.dart';
 import 'services/aircraft_lookup_service.dart';
 import 'services/global_airport_service.dart';
+import 'services/nearby_widget_service.dart';
 import 'services/opensky_service.dart';
 import 'services/storage_service.dart';
 import 'services/weather_service.dart';
@@ -53,6 +54,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
   final GlobalAirportService _globalAirports = GlobalAirportService();
   final WeatherService _weather = WeatherService();
   final StorageService _storage = StorageService();
+  final NearbyWidgetService _nearbyWidget = NearbyWidgetService();
 
   int _tabIndex = 0;
   List<AircraftState> _states = const [];
@@ -64,6 +66,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
   String? _error;
   int? _lastUpdated;
   AircraftState? _selectedAircraft;
+  String? _target3DAirportIcao;
 
   RadarRegion _region = kRadarRegions[1]; // London & Channel
   LatLng _center = LatLng(kRadarRegions[1].lat, kRadarRegions[1].lon);
@@ -383,6 +386,14 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       if (_selectedAircraft != null) {
         _ensureMeta(_selectedAircraft!.icao24, callsignHint: _selectedAircraft!.callsign);
       }
+      final ref = _userLocation ?? _center;
+      _nearbyWidget.syncNearbyFlights(
+        states: res.states,
+        refLat: ref.latitude,
+        refLon: ref.longitude,
+        locationLabel: _userLocationLabel ?? _region.label,
+        metaByIcao: _metaByIcao,
+      );
       _enrichVisibleAircraft(res.states);
     } catch (e) {
       if (!mounted) return;
@@ -512,6 +523,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
         states: _states,
         openSky: _openSky,
         weatherService: _weather,
+        initialAirportIcao: _target3DAirportIcao,
         onRefresh: _fetchStates,
         onOpenRadar: (center, zoom) {
           setState(() {
@@ -555,7 +567,35 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
           }
         },
       ),
-      const GlobeScreen(),
+      GlobeScreen(
+        openSky: _openSky,
+        lookupService: _lookup,
+        liveStates: _states,
+        metaByIcao: _metaByIcao,
+        onOpenOnRadar: (icao24, pos) {
+          final match = _states.where((s) => s.icao24.toLowerCase() == icao24.toLowerCase());
+          setState(() {
+            _center = pos;
+            _zoom = 8;
+            _activeBounds = bboxAroundPoint(pos.latitude, pos.longitude, 360);
+            if (match.isNotEmpty) {
+              _selectedAircraft = match.first;
+            }
+            _tabIndex = 0;
+          });
+          if (match.isNotEmpty) {
+            _ensureMeta(match.first.icao24, callsignHint: match.first.callsign);
+          } else {
+            _fetchStates();
+          }
+        },
+        onOpen3DAirport: (airportIcao) {
+          setState(() {
+            _target3DAirportIcao = airportIcao;
+            _tabIndex = 2;
+          });
+        },
+      ),
     ];
 
     const railDestinations = [

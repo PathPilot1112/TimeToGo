@@ -1,25 +1,30 @@
-import 'package:flutter/foundation.dart';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/rendering/frame_timings_monitor.dart';
-import '../../core/rendering/native_earth_globe_painter.dart';
 import '../../models/globe_aircraft.dart';
-import '../flights/test_flights_repository.dart';
+import '../../models/models.dart';
+import '../../services/aircraft_lookup_service.dart';
+import '../../services/opensky_service.dart';
+import '../../utils/aircraft_shapes.dart';
+import '../flights/live_flights_repository.dart';
+import '../flights/test_flights_repository.dart' show kGlobeAirports;
 
-/// Application state controller for the native 3D Earth Globe.
+/// Application state controller for the live 3D Earth Globe.
 ///
-/// Rendering vs UI separation:
-///   - [frameNotifier] ticks on every animation frame and feeds `CustomPaint(repaint: ...)`
-///     so zero Flutter widgets rebuild during continuous motion, drag, or pinch zoom.
-///   - `notifyListeners()` fires only on discrete UI state changes (selection, toggles).
+/// Links directly to real live ADS-B telemetry (OpenSky -> Flightradar24 ->
+/// ADSB.lol -> adsb.fi -> adsb.one) and separates high-frequency Canvas repaints
+/// ([frameNotifier]) from discrete UI state rebuilds (`notifyListeners()`).
 class GlobeController extends ChangeNotifier {
-  final TestFlightsRepository _repository = TestFlightsRepository();
+  final LiveFlightsRepository _repository;
   final FrameTimingsMonitor timingsMonitor = FrameTimingsMonitor();
 
   /// Repaint signal listened to solely by [NativeEarthGlobePainter].
   final ValueNotifier<int> frameNotifier = ValueNotifier<int>(0);
 
   GlobeCameraState _camera = GlobeCameraState.overIndia;
-  late List<GlobeAircraft> _aircraft = List<GlobeAircraft>.of(_repository.loadInitialFleet());
+  final Map<String, GlobeAircraft> _byId = {};
+  List<GlobeAircraft> _aircraft = const [];
+  final Set<String> _enrichedIds = {};
   String? _selectedAircraftId;
   bool _showRoutes = true;
   bool _showClouds = true;
@@ -27,6 +32,11 @@ class GlobeController extends ChangeNotifier {
   bool _followSelected = false;
   bool _showBenchmark = false;
   bool _appActive = true;
+  bool _isLoadingLive = false;
+  bool _failoverUsed = false;
+  String _activeProvider = 'connecting';
+  String? _liveError;
+  DateTime? _lastSyncedAt;
   double _animPhase = 0.0;
 
   // Smooth inertial rotation velocity (degrees / second)
@@ -43,6 +53,14 @@ class GlobeController extends ChangeNotifier {
   double _gestureStartZoom = GlobeCameraState.overIndia.zoom;
   Offset? _lastFocalPoint;
 
+  GlobeController({
+    required OpenSkyService openSky,
+    required AircraftLookupService lookupService,
+  }) : _repository = LiveFlightsRepository(
+          openSky: openSky,
+          lookupService: lookupService,
+        );
+
   GlobeCameraState get camera => _camera;
   List<GlobeAircraft> get aircraft => _aircraft;
   List<GlobeAirportPin> get airports => kGlobeAirports;
@@ -53,14 +71,194 @@ class GlobeController extends ChangeNotifier {
   bool get followSelected => _followSelected;
   bool get showBenchmark => _showBenchmark;
   bool get isAnimating => _appActive && !_isPaused;
+  bool get isLoadingLive => _isLoadingLive;
+  bool get failoverUsed => _failoverUsed;
+  String get activeProvider => _activeProvider;
+  String? get liveError => _liveError;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
   double get animPhase => _animPhase;
 
-  GlobeAircraft? get selectedAircraft {
-    if (_selectedAircraftId == null) return null;
-    for (final ac in _aircraft) {
-      if (ac.id == _selectedAircraftId) return ac;
+  GlobeAircraft? get selectedAircraft =>
+      _selectedAircraftId != null ? _byId[_selectedAircraftId!] : null;
+
+  /// Merges live Radar states passed from the app shell so the Globe displays
+  /// real local traffic immediately while global hubs load in the background.
+  void mergeExternalLiveStates(
+    List<AircraftState> states, {
+    Map<String, AircraftMeta> metaByIcao = const {},
+    String provider = 'opensky',
+  }) {
+    if (states.isEmpty) return;
+    bool changed = false;
+    for (final s in states) {
+      if (s.latitude == null || s.longitude == null) continue;
+      final id = s.icao24.toLowerCase();
+      final existing = _byId[id];
+      final meta = metaByIcao[id];
+      final fresh = GlobeAircraft.fromLiveState(s, meta: meta, provider: provider);
+      if (existing != null && existing.hasRoute) {
+        _byId[id] = fresh.copyWith(
+          airline: fresh.airline != s.originCountry ? fresh.airline : existing.airline,
+          aircraftModel: fresh.aircraftModel != 'Live Aircraft' ? fresh.aircraftModel : existing.aircraftModel,
+          typeCode: fresh.typeCode.isNotEmpty ? fresh.typeCode : existing.typeCode,
+          registration: fresh.registration.isNotEmpty ? fresh.registration : existing.registration,
+          originIata: existing.originIata,
+          originCity: existing.originCity,
+          originLat: existing.originLat,
+          originLon: existing.originLon,
+          destIata: existing.destIata,
+          destCity: existing.destCity,
+          destLat: existing.destLat,
+          destLon: existing.destLon,
+          hasRoute: true,
+        );
+      } else {
+        _byId[id] = fresh;
+      }
+      changed = true;
     }
-    return null;
+    if (changed) {
+      _aircraft = List<GlobeAircraft>.unmodifiable(_byId.values);
+      if (_activeProvider == 'connecting') _activeProvider = provider;
+      _lastSyncedAt ??= DateTime.now();
+      _bumpFrame();
+      notifyListeners();
+    }
+  }
+
+  /// Fetches real live flights distributed across global mega-hubs worldwide.
+  Future<void> refreshGlobal({Map<String, AircraftMeta> metaByIcao = const {}}) async {
+    if (_isLoadingLive) return;
+    _isLoadingLive = true;
+    _liveError = null;
+    notifyListeners();
+    try {
+      final batch = await _repository.fetchGlobalLive(
+        bounds: null,
+        metaByIcao: metaByIcao,
+        maxHubs: 10,
+      );
+      _applyLiveBatch(batch);
+    } catch (e) {
+      _liveError = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isLoadingLive = false;
+      _bumpFrame();
+      notifyListeners();
+    }
+  }
+
+  /// Fetches real live flights around the current camera center.
+  Future<void> refreshAroundCamera({Map<String, AircraftMeta> metaByIcao = const {}}) async {
+    if (_isLoadingLive) return;
+    _isLoadingLive = true;
+    _liveError = null;
+    notifyListeners();
+    try {
+      final batch = await _repository.fetchAroundPoint(
+        lat: _camera.centerLat,
+        lon: _camera.centerLon,
+        radiusKm: 750,
+        metaByIcao: metaByIcao,
+      );
+      _applyLiveBatch(batch);
+    } catch (e) {
+      _liveError = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      _isLoadingLive = false;
+      _bumpFrame();
+      notifyListeners();
+    }
+  }
+
+  void _applyLiveBatch(LiveGlobeBatch batch) {
+    for (final fresh in batch.aircraft) {
+      final existing = _byId[fresh.id];
+      if (existing != null && existing.hasRoute) {
+        _byId[fresh.id] = fresh.copyWith(
+          airline: existing.airline,
+          aircraftModel: existing.aircraftModel,
+          typeCode: fresh.typeCode.isNotEmpty ? fresh.typeCode : existing.typeCode,
+          registration: fresh.registration.isNotEmpty ? fresh.registration : existing.registration,
+          originIata: existing.originIata,
+          originCity: existing.originCity,
+          originLat: existing.originLat,
+          originLon: existing.originLon,
+          destIata: existing.destIata,
+          destCity: existing.destCity,
+          destLat: existing.destLat,
+          destLon: existing.destLon,
+          hasRoute: true,
+        );
+      } else {
+        _byId[fresh.id] = fresh;
+      }
+    }
+    // Trim stale contacts only if cache grows huge on long sessions
+    if (_byId.length > 1400) {
+      final sorted = _byId.values.toList()
+        ..sort((a, b) => b.lastContactSec.compareTo(a.lastContactSec));
+      _byId
+        ..clear()
+        ..addEntries(sorted.take(1000).map((e) => MapEntry(e.id, e)));
+    }
+    _aircraft = List<GlobeAircraft>.unmodifiable(_byId.values);
+    _activeProvider = batch.provider;
+    _failoverUsed = batch.failoverUsed;
+    _lastSyncedAt = batch.fetchedAt;
+    if (batch.aircraft.isEmpty && _aircraft.isEmpty) {
+      _liveError = 'No live flights returned right now — tap refresh to retry.';
+    }
+  }
+
+  /// Fetches real aircraft metadata + real origin -> destination route on tap.
+  Future<void> enrichSelected(GlobeAircraft ac) async {
+    if (_enrichedIds.contains(ac.id)) return;
+    _enrichedIds.add(ac.id);
+    try {
+      final res = await _repository.enrichFlight(ac.id, ac.callsign);
+      final current = _byId[ac.id];
+      if (current == null) return;
+      final meta = res.meta;
+      final route = res.route;
+      final orig = route?.origin;
+      final dest = route?.destination;
+      final hasRoute = orig?.lat != null &&
+          orig?.lon != null &&
+          dest?.lat != null &&
+          dest?.lon != null;
+      final nextType = (meta?.typeCode?.trim().isNotEmpty == true)
+          ? meta!.typeCode!.trim().toUpperCase()
+          : current.typeCode;
+
+      _byId[ac.id] = current.copyWith(
+        registration: meta?.registration?.trim().isNotEmpty == true
+            ? meta!.registration!.trim().toUpperCase()
+            : current.registration,
+        aircraftModel: meta?.model?.trim().isNotEmpty == true
+            ? meta!.model!.trim()
+            : current.aircraftModel,
+        typeCode: nextType,
+        airline: route?.airline?.name?.trim().isNotEmpty == true
+            ? route!.airline!.name!.trim()
+            : (meta?.owner?.trim().isNotEmpty == true ? meta!.owner!.trim() : current.airline),
+        originIata: hasRoute ? (orig!.iata ?? orig.icao ?? '') : current.originIata,
+        originCity: hasRoute ? (orig!.city ?? orig.name ?? '') : current.originCity,
+        originLat: hasRoute ? orig!.lat! : current.originLat,
+        originLon: hasRoute ? orig!.lon! : current.originLon,
+        destIata: hasRoute ? (dest!.iata ?? dest.icao ?? '') : current.destIata,
+        destCity: hasRoute ? (dest!.city ?? dest.name ?? '') : current.destCity,
+        destLat: hasRoute ? dest!.lat! : current.destLat,
+        destLon: hasRoute ? dest!.lon! : current.destLon,
+        hasRoute: hasRoute || current.hasRoute,
+        category: GlobeAircraft.classifyCategory(nextType, altitudeFt: current.altitudeFt),
+      );
+      _aircraft = List<GlobeAircraft>.unmodifiable(_byId.values);
+      _bumpFrame();
+      notifyListeners();
+    } catch (_) {
+      _enrichedIds.remove(ac.id);
+    }
   }
 
   void setAppActive(bool active) {
@@ -137,8 +335,11 @@ class GlobeController extends ChangeNotifier {
     _selectedAircraftId = ac?.id;
     if (ac == null) {
       _followSelected = false;
-    } else if (recenter) {
-      animateTo(ac.latitude, ac.longitude, zoom: _camera.zoom < 1.35 ? 1.55 : _camera.zoom);
+    } else {
+      enrichSelected(ac);
+      if (recenter) {
+        animateTo(ac.latitude, ac.longitude, zoom: _camera.zoom < 1.35 ? 1.55 : _camera.zoom);
+      }
     }
     _bumpFrame();
     notifyListeners();
@@ -166,7 +367,6 @@ class GlobeController extends ChangeNotifier {
 
     if (_lastFocalPoint != null) {
       final delta = details.focalPoint - _lastFocalPoint!;
-      // Sensitivity adapts smoothly to zoom so rotation feels natural across scales.
       final degPerPx = 115.0 / (viewport.shortestSide.clamp(240.0, 1400.0) * nextZoom);
       nextLon = _wrapLon(nextLon - delta.dx * degPerPx);
       nextLat = (nextLat + delta.dy * degPerPx).clamp(-80.0, 80.0);
@@ -191,14 +391,13 @@ class GlobeController extends ChangeNotifier {
     }
   }
 
-  /// Advances globe inertia, camera transitions, and 100 aircraft positions along
-  /// their great-circle paths without triggering widget tree rebuilds.
+  /// Advances globe inertia, camera transitions, and smooth dead-reckoning of
+  /// real airborne aircraft between live API refreshes without rebuilding widgets.
   void tick(double dtSeconds) {
     if (!_appActive) return;
     final dt = dtSeconds.clamp(0.0, 0.05);
     bool dirty = false;
 
-    // Smooth focus transition
     if (_hasTarget) {
       final alpha = 1.0 - _expDecay(dt, 6.5);
       final dLon = _shortestLonDelta(_camera.centerLon, _targetLon);
@@ -218,7 +417,6 @@ class GlobeController extends ChangeNotifier {
       }
       dirty = true;
     } else if (_velLat.abs() > 0.08 || _velLon.abs() > 0.08) {
-      // Inertial spin damping
       final nextLat = (_camera.centerLat + _velLat * dt).clamp(-80.0, 80.0);
       final nextLon = _wrapLon(_camera.centerLon + _velLon * dt);
       final damp = _expDecay(dt, 4.8);
@@ -230,49 +428,32 @@ class GlobeController extends ChangeNotifier {
       dirty = true;
     }
 
-    // Advance aircraft along great-circle routes when running
     if (!_isPaused) {
       _animPhase = (_animPhase + dt * 0.14) % 1.0;
-      final nextList = List<GlobeAircraft>.filled(_aircraft.length, _aircraft.first);
-      for (int i = 0; i < _aircraft.length; i++) {
-        final ac = _aircraft[i];
-        // Scale angular velocity realistically by groundspeed
-        final speedFactor = (ac.groundSpeedKts / 480.0) * 0.0085;
-        double nextProgress = ac.routeProgress + dt * speedFactor;
-        if (nextProgress >= 0.995) {
-          nextProgress = 0.02;
+
+      // Dead-reckon real airborne aircraft smoothly forward along true heading & ground speed.
+      if (_aircraft.isNotEmpty) {
+        final nextList = List<GlobeAircraft>.of(_aircraft, growable: false);
+        for (int i = 0; i < nextList.length; i++) {
+          final ac = nextList[i];
+          if (ac.onGround || ac.groundSpeedKts < 40) continue;
+          final speedDegPerSec = (ac.groundSpeedKts * 0.514444) / 111320.0;
+          final brngRad = ac.headingDeg * math.pi / 180.0;
+          final cosLat = math.cos(ac.latitude * math.pi / 180.0).clamp(0.18, 1.0);
+          final dLat = math.cos(brngRad) * speedDegPerSec * dt;
+          final dLon = math.sin(brngRad) * speedDegPerSec * dt / cosLat;
+          final moved = ac.copyWith(
+            latitude: (ac.latitude + dLat).clamp(-85.0, 85.0),
+            longitude: _wrapLon(ac.longitude + dLon),
+          );
+          nextList[i] = moved;
+          _byId[moved.id] = moved;
         }
-        final pos = GlobeProjection.slerp(
-          ac.originLat,
-          ac.originLon,
-          ac.destLat,
-          ac.destLon,
-          nextProgress,
-        );
-        final ahead = GlobeProjection.slerp(
-          ac.originLat,
-          ac.originLon,
-          ac.destLat,
-          ac.destLon,
-          (nextProgress + 0.014).clamp(0.0, 1.0),
-        );
-        final heading = GlobeProjection.bearingDeg(
-          pos.lat,
-          pos.lon,
-          ahead.lat,
-          ahead.lon,
-        );
-        nextList[i] = ac.copyWith(
-          latitude: pos.lat,
-          longitude: pos.lon,
-          headingDeg: heading,
-          routeProgress: nextProgress,
-        );
+        _aircraft = nextList;
       }
-      _aircraft = nextList;
 
       if (_followSelected && _selectedAircraftId != null) {
-        final sel = selectedAircraft;
+        final sel = _byId[_selectedAircraftId!];
         if (sel != null) {
           final alpha = 1.0 - _expDecay(dt, 4.0);
           final dLon = _shortestLonDelta(_camera.centerLon, sel.longitude);
@@ -295,7 +476,6 @@ class GlobeController extends ChangeNotifier {
   }
 
   static double _expDecay(double dt, double rate) {
-    // Fast polynomial approximation for exp(-rate * dt) without importing dart:math
     final x = (rate * dt).clamp(0.0, 1.5);
     return 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
   }

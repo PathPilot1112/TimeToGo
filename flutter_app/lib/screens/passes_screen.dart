@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../data/reference_data.dart';
 import '../data/seat_maps.dart';
 import '../models/models.dart';
+import '../services/nearby_widget_service.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
 import '../utils/bcbp_parser.dart';
@@ -721,15 +722,39 @@ class _PassesScreenState extends State<PassesScreen> {
               color: const Color(0xFF0B1F4D),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.widgets_outlined, color: Color(0xFFF6C945), size: 22),
-                SizedBox(width: 10),
-                Expanded(
+                const Icon(Icons.widgets_outlined, color: Color(0xFFF6C945), size: 22),
+                const SizedBox(width: 10),
+                const Expanded(
                   child: Text(
-                    'Long-press your Android home or lock screen → Widgets → TimeToGo Nearby Flights for live takeoff & landing alerts.',
+                    'Live nearby takeoff & landing alerts on your home or lock screen. Updates automatically with Radar & via the widget refresh button.',
                     style: TextStyle(color: Colors.white, fontSize: 11.5, height: 1.35),
                   ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () async {
+                    final ok = await NearbyWidgetService().requestPinWidget();
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ok
+                              ? 'Confirm on your Android home screen to pin TimeToGo Nearby Flights.'
+                              : 'Long-press your home or lock screen → Widgets → TimeToGo Nearby Flights.',
+                        ),
+                      ),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFF6C945),
+                    foregroundColor: const Color(0xFF0B1F4D),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Pin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),

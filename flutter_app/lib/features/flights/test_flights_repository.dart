@@ -6,9 +6,10 @@ import '../../models/globe_aircraft.dart';
 const int kTestAircraftCount = 100;
 
 /// Major global and Indian airport hubs rendered as surface pins on the globe.
+/// Pins with [icao3d] link directly into the detailed 3D Airport View.
 const List<GlobeAirportPin> kGlobeAirports = [
   // India core hubs
-  GlobeAirportPin(iata: 'DEL', name: 'Indira Gandhi Intl, Delhi', latitude: 28.5562, longitude: 77.1000, isMajorHub: true),
+  GlobeAirportPin(iata: 'DEL', name: 'Indira Gandhi Intl, Delhi', latitude: 28.5562, longitude: 77.1000, isMajorHub: true, icao3d: 'VIDP'),
   GlobeAirportPin(iata: 'BOM', name: 'Chhatrapati Shivaji Maharaj, Mumbai', latitude: 19.0896, longitude: 72.8656, isMajorHub: true),
   GlobeAirportPin(iata: 'BLR', name: 'Kempegowda Intl, Bengaluru', latitude: 13.1986, longitude: 77.7066, isMajorHub: true),
   GlobeAirportPin(iata: 'HYD', name: 'Rajiv Gandhi Intl, Hyderabad', latitude: 17.2403, longitude: 78.4294, isMajorHub: true),
@@ -23,7 +24,7 @@ const List<GlobeAirportPin> kGlobeAirports = [
   GlobeAirportPin(iata: 'IXL', name: 'Kushok Bakula Rimpochee, Leh', latitude: 34.1359, longitude: 77.5465, isMajorHub: false),
 
   // South Asia & Middle East neighbors
-  GlobeAirportPin(iata: 'DXB', name: 'Dubai Intl', latitude: 25.2532, longitude: 55.3657, isMajorHub: true),
+  GlobeAirportPin(iata: 'DXB', name: 'Dubai Intl', latitude: 25.2532, longitude: 55.3657, isMajorHub: true, icao3d: 'OMDB'),
   GlobeAirportPin(iata: 'DOH', name: 'Hamad Intl, Doha', latitude: 25.2731, longitude: 51.6081, isMajorHub: true),
   GlobeAirportPin(iata: 'AUH', name: 'Zayed Intl, Abu Dhabi', latitude: 24.4330, longitude: 54.6511, isMajorHub: false),
   GlobeAirportPin(iata: 'CMB', name: 'Bandaranaike Intl, Colombo', latitude: 7.1808, longitude: 79.8841, isMajorHub: false),
@@ -33,15 +34,19 @@ const List<GlobeAirportPin> kGlobeAirports = [
   // Global major hubs
   GlobeAirportPin(iata: 'SIN', name: 'Singapore Changi', latitude: 1.3644, longitude: 103.9915, isMajorHub: true),
   GlobeAirportPin(iata: 'BKK', name: 'Suvarnabhumi, Bangkok', latitude: 13.6900, longitude: 100.7501, isMajorHub: true),
+  GlobeAirportPin(iata: 'CAN', name: 'Guangzhou Baiyun Intl', latitude: 23.3924, longitude: 113.2988, isMajorHub: true, icao3d: 'ZGGG'),
   GlobeAirportPin(iata: 'HKG', name: 'Hong Kong Intl', latitude: 22.3080, longitude: 113.9185, isMajorHub: true),
-  GlobeAirportPin(iata: 'HND', name: 'Tokyo Haneda', latitude: 35.5494, longitude: 139.7798, isMajorHub: true),
+  GlobeAirportPin(iata: 'HND', name: 'Tokyo Haneda', latitude: 35.5494, longitude: 139.7798, isMajorHub: true, icao3d: 'RJTT'),
   GlobeAirportPin(iata: 'KUL', name: 'Kuala Lumpur Intl', latitude: 2.7456, longitude: 101.7099, isMajorHub: false),
-  GlobeAirportPin(iata: 'LHR', name: 'London Heathrow', latitude: 51.4700, longitude: -0.4543, isMajorHub: true),
+  GlobeAirportPin(iata: 'LHR', name: 'London Heathrow', latitude: 51.4700, longitude: -0.4543, isMajorHub: true, icao3d: 'EGLL'),
   GlobeAirportPin(iata: 'FRA', name: 'Frankfurt', latitude: 50.0379, longitude: 8.5622, isMajorHub: true),
   GlobeAirportPin(iata: 'CDG', name: 'Paris Charles de Gaulle', latitude: 49.0097, longitude: 2.5479, isMajorHub: true),
-  GlobeAirportPin(iata: 'IST', name: 'Istanbul Airport', latitude: 41.2753, longitude: 28.7519, isMajorHub: true),
+  GlobeAirportPin(iata: 'IST', name: 'Istanbul Airport', latitude: 41.2753, longitude: 28.7519, isMajorHub: true, icao3d: 'LTFM'),
+  GlobeAirportPin(iata: 'ATL', name: 'Hartsfield-Jackson Atlanta', latitude: 33.6407, longitude: -84.4277, isMajorHub: true, icao3d: 'KATL'),
+  GlobeAirportPin(iata: 'DFW', name: 'Dallas/Fort Worth Intl', latitude: 32.8998, longitude: -97.0403, isMajorHub: true, icao3d: 'KDFW'),
+  GlobeAirportPin(iata: 'DEN', name: 'Denver Intl', latitude: 39.8561, longitude: -104.6737, isMajorHub: true, icao3d: 'KDEN'),
   GlobeAirportPin(iata: 'JFK', name: 'New York JFK', latitude: 40.6413, longitude: -73.7781, isMajorHub: true),
-  GlobeAirportPin(iata: 'LAX', name: 'Los Angeles Intl', latitude: 33.9416, longitude: -118.4085, isMajorHub: true),
+  GlobeAirportPin(iata: 'LAX', name: 'Los Angeles Intl', latitude: 33.9416, longitude: -118.4085, isMajorHub: true, icao3d: 'KLAX'),
   GlobeAirportPin(iata: 'GRU', name: 'São Paulo Guarulhos', latitude: -23.4356, longitude: -46.4731, isMajorHub: true),
   GlobeAirportPin(iata: 'JNB', name: 'Johannesburg O.R. Tambo', latitude: -26.1367, longitude: 28.2411, isMajorHub: true),
   GlobeAirportPin(iata: 'SYD', name: 'Sydney Kingsford Smith', latitude: -33.9399, longitude: 151.1753, isMajorHub: true),

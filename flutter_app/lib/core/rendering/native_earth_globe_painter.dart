@@ -88,6 +88,29 @@ class GlobeProjection {
     return best;
   }
 
+  /// Hit-test against visible 3D-modeled airport hub pins.
+  GlobeAirportPin? pickAirportAt(
+    Offset tap,
+    List<GlobeAirportPin> airports, {
+    double hitRadius = 22.0,
+  }) {
+    GlobeAirportPin? best;
+    double bestDistSq = hitRadius * hitRadius;
+    for (final ap in airports) {
+      if (!ap.has3DModel) continue;
+      final p = project(ap.latitude, ap.longitude);
+      if (p.z <= 0.08) continue;
+      final dx = p.x - tap.dx;
+      final dy = p.y - tap.dy;
+      final dSq = dx * dx + dy * dy;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = ap;
+      }
+    }
+    return best;
+  }
+
   /// Great-circle spherical interpolation between two lat/lon points.
   static ({double lat, double lon}) slerp(
     double lat1Deg,
@@ -178,24 +201,130 @@ class NativeEarthGlobePainter extends CustomPainter {
 
   // Reusable Path objects to minimize GC churn across frames.
   final Path _scratchPath = Path();
+  // Narrowbody jet (A320 / B737)
   final Path _planePath = Path()
     ..moveTo(9.0, 0.0)
-    ..lineTo(2.0, -1.6)
-    ..lineTo(-2.0, -7.8)
-    ..lineTo(-3.8, -7.8)
-    ..lineTo(-1.8, -1.6)
-    ..lineTo(-6.4, -1.1)
-    ..lineTo(-8.2, -3.5)
-    ..lineTo(-9.4, -3.5)
-    ..lineTo(-8.2, 0.0)
-    ..lineTo(-9.4, 3.5)
-    ..lineTo(-8.2, 3.5)
-    ..lineTo(-6.4, 1.1)
-    ..lineTo(-1.8, 1.6)
-    ..lineTo(-3.8, 7.8)
-    ..lineTo(-2.0, 7.8)
-    ..lineTo(2.0, 1.6)
+    ..lineTo(2.0, -1.5)
+    ..lineTo(-1.9, -7.6)
+    ..lineTo(-3.6, -7.6)
+    ..lineTo(-1.6, -1.5)
+    ..lineTo(-6.2, -1.0)
+    ..lineTo(-8.0, -3.4)
+    ..lineTo(-9.2, -3.4)
+    ..lineTo(-8.0, 0.0)
+    ..lineTo(-9.2, 3.4)
+    ..lineTo(-8.0, 3.4)
+    ..lineTo(-6.2, 1.0)
+    ..lineTo(-1.6, 1.5)
+    ..lineTo(-3.6, 7.6)
+    ..lineTo(-1.9, 7.6)
+    ..lineTo(2.0, 1.5)
     ..close();
+  // Super/Quad heavy (A380 / 747 / A340) with wide swept wings
+  final Path _quadPath = Path()
+    ..moveTo(10.5, 0.0)
+    ..lineTo(3.2, -2.0)
+    ..lineTo(-2.4, -10.8)
+    ..lineTo(-4.8, -10.8)
+    ..lineTo(-1.8, -2.1)
+    ..lineTo(-7.2, -1.3)
+    ..lineTo(-9.4, -4.6)
+    ..lineTo(-10.8, -4.6)
+    ..lineTo(-9.2, 0.0)
+    ..lineTo(-10.8, 4.6)
+    ..lineTo(-9.4, 4.6)
+    ..lineTo(-7.2, 1.3)
+    ..lineTo(-1.8, 2.1)
+    ..lineTo(-4.8, 10.8)
+    ..lineTo(-2.4, 10.8)
+    ..lineTo(3.2, 2.0)
+    ..close();
+  // Wide twin (A350 / B777 / B787 / A330)
+  final Path _wideTwinPath = Path()
+    ..moveTo(9.8, 0.0)
+    ..lineTo(2.6, -1.8)
+    ..lineTo(-2.2, -9.4)
+    ..lineTo(-4.1, -9.4)
+    ..lineTo(-1.7, -1.8)
+    ..lineTo(-6.8, -1.1)
+    ..lineTo(-8.7, -4.0)
+    ..lineTo(-10.0, -4.0)
+    ..lineTo(-8.6, 0.0)
+    ..lineTo(-10.0, 4.0)
+    ..lineTo(-8.7, 4.0)
+    ..lineTo(-6.8, 1.1)
+    ..lineTo(-1.7, 1.8)
+    ..lineTo(-4.1, 9.4)
+    ..lineTo(-2.2, 9.4)
+    ..lineTo(2.6, 1.8)
+    ..close();
+  // Straight-wing prop / regional (ATR / Dash 8 / Cessna)
+  final Path _propPath = Path()
+    ..moveTo(7.4, 0.0)
+    ..lineTo(2.0, -1.2)
+    ..lineTo(1.8, -6.8)
+    ..lineTo(0.2, -6.8)
+    ..lineTo(-0.4, -1.2)
+    ..lineTo(-5.2, -0.8)
+    ..lineTo(-6.6, -2.9)
+    ..lineTo(-7.4, -2.9)
+    ..lineTo(-6.8, 0.0)
+    ..lineTo(-7.4, 2.9)
+    ..lineTo(-6.6, 2.9)
+    ..lineTo(-5.2, 0.8)
+    ..lineTo(-0.4, 1.2)
+    ..lineTo(0.2, 6.8)
+    ..lineTo(1.8, 6.8)
+    ..lineTo(2.0, 1.2)
+    ..close();
+  // Delta fighter
+  final Path _fighterPath = Path()
+    ..moveTo(8.5, 0.0)
+    ..lineTo(1.8, -1.4)
+    ..lineTo(-4.4, -6.2)
+    ..lineTo(-5.6, -5.2)
+    ..lineTo(-5.2, -2.0)
+    ..lineTo(-7.4, -2.6)
+    ..lineTo(-7.8, 0.0)
+    ..lineTo(-7.4, 2.6)
+    ..lineTo(-5.2, 2.0)
+    ..lineTo(-5.6, 5.2)
+    ..lineTo(-4.4, 6.2)
+    ..lineTo(1.8, 1.4)
+    ..close();
+  // Helicopter silhouette
+  final Path _heliPath = Path()
+    ..moveTo(5.0, 0.0)
+    ..lineTo(2.2, -1.8)
+    ..lineTo(-1.0, -1.6)
+    ..lineTo(-6.6, -0.5)
+    ..lineTo(-7.6, -1.8)
+    ..lineTo(-8.2, -1.8)
+    ..lineTo(-7.8, 0.0)
+    ..lineTo(-8.2, 1.8)
+    ..lineTo(-7.6, 1.8)
+    ..lineTo(-6.6, 0.5)
+    ..lineTo(-1.0, 1.6)
+    ..lineTo(2.2, 1.8)
+    ..close();
+
+  Path _shapeForCategory(String category) {
+    switch (category) {
+      case 'super':
+      case 'quad':
+        return _quadPath;
+      case 'heavy':
+        return _wideTwinPath;
+      case 'regional':
+        return _propPath;
+      case 'military':
+        return _fighterPath;
+      case 'heli':
+        return _heliPath;
+      default:
+        return _planePath;
+    }
+  }
 
   NativeEarthGlobePainter({
     required this.camera,
@@ -519,16 +648,14 @@ class NativeEarthGlobePainter extends CustomPainter {
     final list = _aircraft;
     final selectedId = _selectedAircraftId;
     for (final ac in list) {
+      // Only draw great-circle route arcs for REAL fetched origin -> destination routes.
+      if (!ac.hasRoute) continue;
       final isSelected = ac.id == selectedId;
-      // Draw selected route prominently + subtle arcs for active routes
-      if (!isSelected && list.length > 60 && ac.id.hashCode % 2 != 0) {
-        continue;
-      }
 
-      const steps = 20;
+      const steps = 22;
       _scratchPath.reset();
       bool started = false;
-      final peakLift = isSelected ? 0.075 : 0.036;
+      final peakLift = isSelected ? 0.088 : 0.048;
 
       for (int i = 0; i <= steps; i++) {
         final t = i / steps;
@@ -555,27 +682,26 @@ class NativeEarthGlobePainter extends CustomPainter {
 
       if (isSelected) {
         routePaint
-          ..strokeWidth = 3.4
-          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.30);
+          ..strokeWidth = 3.8
+          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.32);
         canvas.drawPath(_scratchPath, routePaint);
         routePaint
-          ..strokeWidth = 1.9
+          ..strokeWidth = 2.0
           ..color = const Color(0xFFFBBF24);
         canvas.drawPath(_scratchPath, routePaint);
 
-        // Origin & Destination halo dots for selected flight
         final orig = proj.project(ac.originLat, ac.originLon);
         final dest = proj.project(ac.destLat, ac.destLon);
         if (orig.z > 0) {
-          canvas.drawCircle(Offset(orig.x, orig.y), 4.2, Paint()..color = const Color(0xFF34D399));
+          canvas.drawCircle(Offset(orig.x, orig.y), 4.5, Paint()..color = const Color(0xFF34D399));
         }
         if (dest.z > 0) {
-          canvas.drawCircle(Offset(dest.x, dest.y), 4.8, Paint()..color = const Color(0xFFFBBF24));
+          canvas.drawCircle(Offset(dest.x, dest.y), 5.0, Paint()..color = const Color(0xFFFBBF24));
         }
       } else {
         routePaint
-          ..strokeWidth = 0.78
-          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.16);
+          ..strokeWidth = 1.0
+          ..color = const Color(0xFF38BDF8).withValues(alpha: 0.28);
         canvas.drawPath(_scratchPath, routePaint);
       }
     }
@@ -583,39 +709,65 @@ class NativeEarthGlobePainter extends CustomPainter {
 
   void _drawAirports(Canvas canvas, GlobeProjection proj) {
     final pinPaint = Paint()..style = PaintingStyle.fill;
-    final showLabels = _camera.zoom >= 1.15;
+    final haloPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final showLabels = _camera.zoom >= 1.05;
 
     for (final ap in airports) {
       final p = proj.project(ap.latitude, ap.longitude);
       if (p.z <= 0.08) continue;
-      final r = ap.isMajorHub ? 2.6 : 1.7;
-      pinPaint.color = ap.isMajorHub
-          ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
-          : const Color(0xFF94A3B8).withValues(alpha: 0.65);
-      canvas.drawCircle(Offset(p.x, p.y), r, pinPaint);
 
-      if (showLabels && ap.isMajorHub) {
+      if (ap.has3DModel) {
+        haloPaint.color = const Color(0xFF22D3EE).withValues(alpha: 0.72);
+        canvas.drawCircle(Offset(p.x, p.y), 5.4, haloPaint);
+        pinPaint.color = const Color(0xFF38BDF8);
+        canvas.drawCircle(Offset(p.x, p.y), 2.8, pinPaint);
+      } else {
+        final r = ap.isMajorHub ? 2.4 : 1.6;
+        pinPaint.color = ap.isMajorHub
+            ? const Color(0xFF93C5FD).withValues(alpha: 0.80)
+            : const Color(0xFF94A3B8).withValues(alpha: 0.60);
+        canvas.drawCircle(Offset(p.x, p.y), r, pinPaint);
+      }
+
+      if (showLabels && (ap.has3DModel || (_camera.zoom >= 1.35 && ap.isMajorHub))) {
+        final labelText = ap.has3DModel ? '${ap.iata} 3D' : ap.iata;
         final tp = TextPainter(
           text: TextSpan(
-            text: ap.iata,
+            text: labelText,
             style: TextStyle(
-              color: const Color(0xFFE2E8F0).withValues(alpha: 0.82),
-              fontSize: 9.0,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
+              color: ap.has3DModel
+                  ? const Color(0xFF67E8F9)
+                  : const Color(0xFFE2E8F0).withValues(alpha: 0.78),
+              fontSize: ap.has3DModel ? 9.5 : 8.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.35,
             ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        tp.paint(canvas, Offset(p.x + 4.5, p.y - 5.5));
+        tp.paint(canvas, Offset(p.x + (ap.has3DModel ? 6.8 : 4.2), p.y - 5.5));
       }
     }
   }
 
   void _drawAircraftBatch(Canvas canvas, GlobeProjection proj) {
     final camZoom = _camera.zoom;
-    final detailedMarkers = camZoom >= 1.02;
+    final detailedMarkers = camZoom >= 0.96;
+    final show3DStalks = camZoom >= 1.38;
+    final showTrails = camZoom >= 1.30;
     final markerPaint = Paint()..style = PaintingStyle.fill;
+    final shadowPaint = Paint()..style = PaintingStyle.fill..color = const Color(0xFF020617).withValues(alpha: 0.55);
+    final stalkPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.75
+      ..color = const Color(0xFF7DD3FC).withValues(alpha: 0.34);
+    final trailPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFFFDE047).withValues(alpha: 0.35);
     final outlinePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.65
@@ -625,42 +777,94 @@ class NativeEarthGlobePainter extends CustomPainter {
     final selectedId = _selectedAircraftId;
     GlobeAircraft? selectedAc;
     ProjectedPoint? selectedPt;
+    ProjectedPoint? selectedGround;
 
     for (final ac in list) {
-      final p = proj.project(ac.latitude, ac.longitude, altitudeScale: 1.015);
+      final altScale = ac.onGround ? 1.003 : 1.008 + (ac.altitudeFt / 45000.0).clamp(0.0, 1.0) * 0.042;
+      final p = proj.project(ac.latitude, ac.longitude, altitudeScale: altScale);
       if (!p.visible || p.z <= 0.02) continue;
+
+      final gPt = (!ac.onGround && (show3DStalks || ac.id == selectedId))
+          ? proj.project(ac.latitude, ac.longitude, altitudeScale: 1.0)
+          : null;
 
       final isSelected = ac.id == selectedId;
       if (isSelected) {
         selectedAc = ac;
         selectedPt = p;
+        selectedGround = gPt;
         continue; // Paint selected aircraft cleanly on top last
       }
 
+      if (show3DStalks && gPt != null && gPt.z > 0.02) {
+        canvas.drawLine(Offset(gPt.x, gPt.y), Offset(p.x, p.y), stalkPaint);
+        canvas.drawCircle(Offset(gPt.x, gPt.y), 1.3, shadowPaint);
+      }
+
       if (!detailedMarkers) {
-        markerPaint.color = const Color(0xFFFACC15).withValues(alpha: 0.86);
+        markerPaint.color = ac.onGround
+            ? const Color(0xFF94A3B8).withValues(alpha: 0.72)
+            : const Color(0xFFFACC15).withValues(alpha: 0.88);
         canvas.drawCircle(Offset(p.x, p.y), 2.1, markerPaint);
         continue;
       }
 
       final angle = proj.projectHeadingAngle(ac.latitude, ac.longitude, ac.headingDeg);
-      final scale = (ac.category == 'heavy' ? 1.02 : (ac.category == 'regional' ? 0.72 : 0.86)) *
-          (0.82 + camZoom * 0.14).clamp(0.75, 1.35);
+      if (showTrails && !ac.onGround && ac.groundSpeedKts > 60) {
+        final len = (ac.groundSpeedKts / 500.0 * 14.0).clamp(5.0, 16.0);
+        canvas.drawLine(
+          Offset(p.x, p.y),
+          Offset(p.x - math.cos(angle) * len, p.y - math.sin(angle) * len),
+          trailPaint,
+        );
+      }
+
+      final catScale = ac.category == 'super'
+          ? 1.04
+          : (ac.category == 'quad'
+              ? 0.96
+              : (ac.category == 'heavy'
+                  ? 0.92
+                  : (ac.category == 'regional' || ac.category == 'heli' ? 0.74 : 0.84)));
+      final scale = catScale * (0.80 + camZoom * 0.14).clamp(0.72, 1.34);
 
       canvas.save();
       canvas.translate(p.x, p.y);
       canvas.rotate(angle);
       canvas.scale(scale);
-      markerPaint.color = ac.category == 'heavy'
-          ? const Color(0xFFFBBF24)
-          : (ac.category == 'cargo' ? const Color(0xFFFB923C) : const Color(0xFFFDE047));
-      canvas.drawPath(_planePath, markerPaint);
-      canvas.drawPath(_planePath, outlinePaint);
+      markerPaint.color = ac.onGround
+          ? const Color(0xFFCBD5E1)
+          : (ac.category == 'military'
+              ? const Color(0xFFF97316)
+              : (ac.category == 'heli'
+                  ? const Color(0xFF34D399)
+                  : (ac.category == 'super' || ac.category == 'quad'
+                      ? const Color(0xFFFBBF24)
+                      : const Color(0xFFFDE047))));
+      final shape = _shapeForCategory(ac.category);
+      canvas.drawPath(shape, markerPaint);
+      canvas.drawPath(shape, outlinePaint);
       canvas.restore();
     }
 
-    // Selected aircraft rendered last on top with glowing pulse ring + callsign label
+    // Selected aircraft rendered last on top with 3D altitude stalk, glowing pulse ring & callsign badge
     if (selectedAc != null && selectedPt != null) {
+      if (selectedGround != null && selectedGround.z > 0.0) {
+        canvas.drawLine(
+          Offset(selectedGround.x, selectedGround.y),
+          Offset(selectedPt.x, selectedPt.y),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = const Color(0xFF38BDF8).withValues(alpha: 0.75),
+        );
+        canvas.drawCircle(
+          Offset(selectedGround.x, selectedGround.y),
+          3.2,
+          Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.55),
+        );
+      }
+
       final angle = proj.projectHeadingAngle(
         selectedAc.latitude,
         selectedAc.longitude,
@@ -678,15 +882,16 @@ class NativeEarthGlobePainter extends CustomPainter {
       canvas.drawCircle(
         Offset(selectedPt.x, selectedPt.y),
         10.0,
-        Paint()..color = const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+        Paint()..color = const Color(0xFF0EA5E9).withValues(alpha: 0.24),
       );
       canvas.save();
       canvas.translate(selectedPt.x, selectedPt.y);
       canvas.rotate(angle);
-      canvas.scale(1.28);
-      canvas.drawPath(_planePath, Paint()..color = const Color(0xFF38BDF8));
+      canvas.scale(1.26);
+      final shape = _shapeForCategory(selectedAc.category);
+      canvas.drawPath(shape, Paint()..color = const Color(0xFF38BDF8));
       canvas.drawPath(
-        _planePath,
+        shape,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.8

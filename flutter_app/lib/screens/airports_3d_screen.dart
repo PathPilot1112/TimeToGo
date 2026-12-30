@@ -14,6 +14,7 @@ class Airports3DScreen extends StatefulWidget {
   final WeatherService weatherService;
   final VoidCallback onRefresh;
   final void Function(LatLng center, double zoom) onOpenRadar;
+  final String? initialAirportIcao;
 
   const Airports3DScreen({
     super.key,
@@ -22,6 +23,7 @@ class Airports3DScreen extends StatefulWidget {
     required this.weatherService,
     required this.onRefresh,
     required this.onOpenRadar,
+    this.initialAirportIcao,
   });
 
   @override
@@ -47,11 +49,35 @@ class _Airports3DScreenState extends State<Airports3DScreen>
   @override
   void initState() {
     super.initState();
+    final target = widget.initialAirportIcao?.toUpperCase();
+    if (target != null && target.isNotEmpty) {
+      for (final a in kTopAirports3D) {
+        if (a.icao.toUpperCase() == target || a.iata.toUpperCase() == target) {
+          _airport = a;
+          break;
+        }
+      }
+    }
     _radarAnim = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
     )..repeat();
     _loadAirportData();
+  }
+
+  @override
+  void didUpdateWidget(covariant Airports3DScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialAirportIcao?.toUpperCase();
+    if (next != null && next.isNotEmpty && next != oldWidget.initialAirportIcao?.toUpperCase()) {
+      for (final a in kTopAirports3D) {
+        if (a.icao.toUpperCase() == next || a.iata.toUpperCase() == next) {
+          setState(() => _airport = a);
+          _loadAirportData();
+          break;
+        }
+      }
+    }
   }
 
   @override

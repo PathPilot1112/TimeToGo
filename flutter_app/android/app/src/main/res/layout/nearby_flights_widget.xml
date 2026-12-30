@@ -38,6 +38,22 @@
             android:textColor="#F6C945"
             android:textSize="9sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_refresh_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="#1F3A73"
+            android:contentDescription="Refresh nearby flights"
+            android:paddingLeft="7dp"
+            android:paddingTop="2dp"
+            android:paddingRight="7dp"
+            android:paddingBottom="2dp"
+            android:text="&#8635;"
+            android:textColor="#7DD3FC"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
@@ -68,7 +84,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Tap to load live departures"
+                android:text="Tap refresh to load departures"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -79,7 +95,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Open TimeToGo to refresh nearby radar"
+                android:text="Open TimeToGo to sync your GPS area"
                 android:textColor="#CBD5E1"
                 android:textSize="10sp" />
         </LinearLayout>
@@ -113,7 +129,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Tap to load live arrivals"
+                android:text="Tap refresh to load arrivals"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -124,7 +140,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Nearby takeoffs &amp; landings update automatically"
+                android:text="Nearby takeoffs &amp; landings update live"
                 android:textColor="#CBD5E1"
                 android:textSize="10sp" />
         </LinearLayout>
