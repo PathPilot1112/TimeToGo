@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/reference_data.dart';
 import 'data/special_liveries.dart';
+import 'features/globe/globe_screen.dart';
 import 'models/models.dart';
 import 'screens/airports_3d_screen.dart';
 import 'screens/dex_screen.dart';
@@ -554,6 +555,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
           }
         },
       ),
+      const GlobeScreen(),
     ];
 
     const railDestinations = [
@@ -562,6 +564,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       (Icons.view_in_ar_outlined, Icons.view_in_ar, '3D'),
       (Icons.train_outlined, Icons.train, 'Trains'),
       (Icons.menu_book_outlined, Icons.menu_book, 'Dex'),
+      (Icons.public_outlined, Icons.public, 'Globe'),
     ];
 
     return Scaffold(
@@ -621,7 +624,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              selectedIndex: _tabIndex.clamp(0, 4),
+              selectedIndex: _tabIndex.clamp(0, 5),
               onDestinationSelected: (i) => setState(() => _tabIndex = i),
               backgroundColor: TimeToGoColors.pureWhite,
               indicatorColor: const Color(0xFFD1D5DB),
@@ -650,6 +653,11 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
                   icon: Icon(Icons.menu_book_outlined),
                   selectedIcon: Icon(Icons.menu_book, color: Color(0xFF1F2937)),
                   label: 'Dex',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.public_outlined),
+                  selectedIcon: Icon(Icons.public, color: Color(0xFF1F2937)),
+                  label: 'Globe',
                 ),
               ],
             ),

@@ -555,8 +555,9 @@ class OpenSkyService {
       } else {
         final latSpan = (bounds.lamax - bounds.lamin).abs();
         final lonSpan = (bounds.lomax - bounds.lomin).abs();
-        final cols = id == 'adsb.fi' ? 1 : (lonSpan > 16 ? 3 : (lonSpan > 7 ? 2 : 1));
-        final rows = id == 'adsb.fi' ? 1 : (latSpan > 14 ? 3 : (latSpan > 7 ? 2 : 1));
+        // Cap tiling to 2x2 (max 4 requests) so wide tablet viewports never stall with 9 concurrent calls
+        final cols = id == 'adsb.fi' ? 1 : (lonSpan > 9 ? 2 : 1);
+        final rows = id == 'adsb.fi' ? 1 : (latSpan > 9 ? 2 : 1);
         if (cols == 1 && rows == 1) {
           final midLat = (bounds.lamin + bounds.lamax) / 2.0;
           final midLon = (bounds.lomin + bounds.lomax) / 2.0;
@@ -568,7 +569,7 @@ class OpenSkyService {
             for (var c = 0; c < cols; c++) {
               final ptLat = (bounds.lamin + ((r + 0.5) / rows) * latSpan).clamp(-85.0, 85.0);
               final ptLon = (bounds.lomin + ((c + 0.5) / cols) * lonSpan).clamp(-180.0, 180.0);
-              uris.add(buildSpatialUri(ptLat, ptLon, 250));
+              uris.add(buildSpatialUri(ptLat, ptLon, 230));
             }
           }
         }

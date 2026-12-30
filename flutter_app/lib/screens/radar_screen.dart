@@ -230,7 +230,8 @@ class _RadarScreenState extends State<RadarScreen> {
 
   void _startMotionTimer() {
     _motionTimer?.cancel();
-    _motionTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    // 1 Hz tick avoids rebuilding hundreds of Marker widgets 4x/sec on wide tablet viewports
+    _motionTimer = Timer.periodic(const Duration(milliseconds: 1000), (_) {
       if (!mounted || _motionState.isEmpty) return;
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       bool anyMoved = false;
@@ -238,8 +239,8 @@ class _RadarScreenState extends State<RadarScreen> {
       double? south, north, west, east;
       try {
         final b = _mapController.camera.visibleBounds;
-        final latPad = (b.north - b.south).abs() * 0.15;
-        final lonPad = (b.east - b.west).abs() * 0.15;
+        final latPad = (b.north - b.south).abs() * 0.05;
+        final lonPad = (b.east - b.west).abs() * 0.05;
         south = b.south - latPad;
         north = b.north + latPad;
         west = b.west - lonPad;
