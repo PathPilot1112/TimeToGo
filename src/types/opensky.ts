@@ -15,6 +15,9 @@ export interface AircraftState {
   squawk: string | null;
   spi: boolean;
   position_source: number;
+  registration?: string | null;
+  typeCode?: string | null;
+  source?: 'opensky' | 'adsb.lol';
 }
 
 export interface OpenSkyMeta {
@@ -115,4 +118,55 @@ export interface CachedOfflineFlight {
   note?: string;
 }
 
-export type AppRoute = 'radar' | 'passes' | 'trains' | 'spotter' | 'offline';
+export type AppRoute = 'radar' | '3d' | 'passes' | 'trains' | 'dex';
+
+export type AirportSize = 'large_airport' | 'medium_airport' | 'small_airport';
+
+export interface RunwaySpec {
+  leIdent: string;
+  heIdent: string;
+  lengthFt: number | null;
+  widthFt: number | null;
+  surface: string;
+  lighted: boolean;
+  closed: boolean;
+}
+
+export interface GlobalAirport {
+  icao: string;
+  iata: string | null;
+  name: string;
+  city: string | null;
+  region: string | null;
+  countryCode: string;
+  countryName: string;
+  continent: string;
+  lat: number;
+  lon: number;
+  elevationFt: number | null;
+  type: AirportSize;
+  scheduledService: boolean;
+  homeLink: string | null;
+  wikipediaLink: string | null;
+  runwayCount: number;
+  longestRunwayM: number | null;
+  longestRunwayFt: number | null;
+}
+
+export interface GlobalAirportDetail extends GlobalAirport {
+  runways: RunwaySpec[];
+  description: string | null;
+  thumbnailUrl: string | null;
+}
+
+export type LocationPermissionState = 'granted' | 'prompt' | 'denied' | 'unsupported';
+export type AltitudeSource = 'gps' | 'terrain';
+
+export interface UserLocationInfo {
+  lat: number;
+  lon: number;
+  label: string;
+  city?: string | null;
+  country?: string | null;
+  elevationM?: number | null;
+}

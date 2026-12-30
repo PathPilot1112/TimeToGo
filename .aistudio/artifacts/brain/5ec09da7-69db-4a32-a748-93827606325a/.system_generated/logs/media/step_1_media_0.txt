@@ -1,0 +1,3097 @@
+<!-- Live Radar & Fly-Over -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Live Radar &amp; Fly-Over</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Tablet Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-flight-radar/LiveFlightRadar.html" aria-current="page" class="w-full py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">radar</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Radar</span>
+          </a>
+          <a href="../boarding-arrival-hub/BoardingArrivalHub.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">confirmation_number</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Passes</span>
+          </a>
+          <a href="../rail-tracker/RailTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter-livery/SkySpotterLivery.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Spotter</span>
+          </a>
+          <a href="../offline-flight-tracker/OfflineFlightTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_off</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Offline</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-headline text-label-sm text-slate-muted" data-design-text-token="label-sm">GPS</span>
+      </div>
+    </aside>
+
+    <!-- Main Split-Pane Workspace -->
+    <main class="flex-1 grid grid-cols-12 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Left 7 Columns: Light Vector Live Radar & Fly-Over Popup -->
+      <section class="col-span-7 relative bg-porcelain border-r border-light-outline-variant flex flex-col justify-between overflow-hidden">
+        <svg viewBox="0 0 700 760" class="w-full h-full object-cover absolute inset-0" aria-label="Live North Atlantic and European OpenStreetMap flight radar">
+          <rect width="700" height="760" fill="#DCE7F7"></rect>
+          <g stroke="#CFDDF2" stroke-width="1">
+            <line x1="0" y1="120" x2="700" y2="120"></line>
+            <line x1="0" y1="240" x2="700" y2="240"></line>
+            <line x1="0" y1="360" x2="700" y2="360"></line>
+            <line x1="0" y1="480" x2="700" y2="480"></line>
+            <line x1="0" y1="600" x2="700" y2="600"></line>
+            <line x1="140" y1="0" x2="140" y2="760"></line>
+            <line x1="280" y1="0" x2="280" y2="760"></line>
+            <line x1="420" y1="0" x2="420" y2="760"></line>
+            <line x1="560" y1="0" x2="560" y2="760"></line>
+          </g>
+          <path d="M 210 170 L 250 155 L 275 190 L 290 250 L 315 290 L 300 340 L 255 365 L 210 350 L 220 300 L 195 250 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+          <path d="M 110 230 L 155 215 L 175 265 L 150 320 L 105 305 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+          <path d="M 320 385 L 430 350 L 560 330 L 660 390 L 680 570 L 520 650 L 360 610 L 295 490 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+          <g stroke="#CFDDF2" stroke-width="1.5" fill="none">
+            <path d="M 255 315 L 390 420 L 510 470"></path>
+            <path d="M 390 420 L 455 365 L 580 355"></path>
+          </g>
+          <!-- Active Great-Circle Flight Route Arc -->
+          <path d="M 40 210 Q 170 255 280 325" stroke="#1F5BFF" stroke-width="3" stroke-dasharray="6 4" fill="none"></path>
+          <path d="M 280 325 Q 380 390 520 465" stroke="#9BB4DE" stroke-width="2" stroke-dasharray="4 4" fill="none"></path>
+          <!-- Airport Waypoint Nodes -->
+          <g>
+            <circle cx="280" cy="325" r="6" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="2"></circle>
+            <text x="292" y="329" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">LHR</text>
+            <circle cx="405" cy="435" r="5" fill="#FFFFFF" stroke="#1F5BFF" stroke-width="2"></circle>
+            <text x="416" y="439" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">CDG</text>
+            <circle cx="445" cy="340" r="5" fill="#FFFFFF" stroke="#1F5BFF" stroke-width="2"></circle>
+            <text x="456" y="344" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">AMS</text>
+          </g>
+          <!-- Active Selected Aircraft Marker -->
+          <g transform="translate(215, 285) rotate(125)">
+            <circle cx="0" cy="0" r="18" fill="#1F5BFF" fill-opacity="0.18"></circle>
+            <path d="M0 -11 L3 -3 L11 2 L11 4 L3 2 L3 8 L6 10 L6 12 L0 10 L-6 12 L-6 10 L-3 8 L-3 2 L-11 4 L-11 2 L-3 -3 Z" fill="#1F5BFF"></path>
+          </g>
+          <!-- Secondary Aircraft Traffic -->
+          <g transform="translate(360, 385) rotate(145)">
+            <path d="M0 -8 L2 -2 L8 1 L8 3 L2 1 L2 6 L4 8 L4 9 L0 8 L-4 9 L-4 8 L-2 6 L-2 1 L-8 3 L-8 1 L-2 -2 Z" fill="#0B1F4D"></path>
+          </g>
+          <g transform="translate(470, 305) rotate(75)">
+            <path d="M0 -8 L2 -2 L8 1 L8 3 L2 1 L2 6 L4 8 L4 9 L0 8 L-4 9 L-4 8 L-2 6 L-2 1 L-8 3 L-8 1 L-2 -2 Z" fill="#0B1F4D"></path>
+          </g>
+        </svg>
+
+        <!-- Top Map Search & Filter Bar -->
+        <header class="relative z-10 p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm bg-pure-white/90 backdrop-blur-md border border-light-outline-variant rounded-full px-gutter-md py-gutter-sm w-80 shadow-sm">
+            <span class="material-symbols-outlined text-slate-muted text-title-md" aria-hidden="true">search</span>
+            <input type="search" value="BA 286" aria-label="Search flight or tail number" class="bg-transparent border-0 p-0 text-ink font-headline text-title-md focus:ring-0 w-full">
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink font-body text-label-sm shadow-sm" data-design-text-token="label-sm">OSM Vector · Live</span>
+            <button type="button" aria-label="Center radar on my location" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-pure-white/90 backdrop-blur-md text-ink border border-light-outline-variant hover:bg-pure-white transition-colors duration-state-change shadow-sm">
+              <span class="material-symbols-outlined text-title-md text-royal-blue" aria-hidden="true">my_location</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Bottom Floating Fly-Over Popup (Deep Navy Hero Card) -->
+        <div class="relative z-10 p-gutter-lg flex flex-col gap-gutter-md">
+          <article class="bg-deep-navy rounded-card p-gutter-md shadow-lg flex items-center justify-between gap-gutter-md text-pure-white">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">airplanemode_active</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-pure-white/15 text-pure-white font-body text-label-sm" data-design-text-token="label-sm">Fly-Over Alert</span>
+                  <span class="font-headline text-label-lg text-pure-white/90 tabular-nums" data-design-text-token="label-lg">4.2 km overhead</span>
+                </div>
+                <h2 class="font-headline text-title-md text-pure-white" data-design-text-token="title-md">EK 002 · Airbus A380-800 (Special Expo Livery)</h2>
+                <p class="font-body text-label-sm text-pure-white/75 tabular-nums" data-design-text-token="label-sm">36,000 ft · 498 kts · Heading 084° ENE</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <a href="../sky-spotter-livery/SkySpotterLivery.html" class="px-gutter-md py-gutter-sm rounded-full bg-royal-blue text-pure-white font-headline text-label-lg hover:bg-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">Spot Aircraft</span>
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right 5 Columns: Plane Detail, Route Mapping & Aircraft's Flights -->
+      <section class="col-span-5 bg-pure-white text-ink p-gutter-lg flex flex-col gap-gutter-lg">
+        <header class="flex items-start justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">BA 286</span>
+              <span role="status" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue">
+                <span class="font-body text-label-sm" data-design-text-token="label-sm">On Time</span>
+              </span>
+            </div>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">British Airways · Boeing 787-9 Dreamliner</p>
+          </div>
+          <span class="font-headline text-label-lg text-royal-blue bg-porcelain px-gutter-md py-gutter-xs rounded-full" data-design-text-token="label-lg">G-ZBKA</span>
+        </header>
+
+        <div class="rounded-card overflow-hidden border border-light-outline-variant bg-porcelain">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCwhQ_M2cD7EJlLSZkb9C0bAeZ0_t69UCddJ4Stifwuo0K85sAUNClcY7phizJuzCUc9IIkFmUd-1g5IRu_tczs1Rx0-OWT_mw5qLRlqiVyX4eFUixvxueCiwzHFLx_YwR0ZMfgG8w-YGpL76lmkAGpU89Ky6N3fWNW-BbVT4FZgWw-u0aFEfBYRWGrAu6NxJQNdQaBXrlRZtFDM5s8rpqnvumoyACxorIV8d8pM8V-pD0ImgVT9pBKVZk6ubQu" alt="Boeing 787-9 Dreamliner in blue and white livery" class="w-full h-36 object-cover">
+        </div>
+
+        <article class="bg-porcelain border border-light-outline-variant rounded-card p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">SFO</span>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">San Francisco</p>
+            </div>
+            <div class="flex-1 mx-gutter-md flex flex-col items-center gap-gutter-xs">
+              <span class="font-headline text-label-lg text-royal-blue tabular-nums" data-design-text-token="label-lg">02h 14m left</span>
+              <div class="w-full h-2 rounded-full bg-pure-white overflow-hidden">
+                <div class="w-3/4 h-full bg-royal-blue rounded-full"></div>
+              </div>
+              <span class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">6,840 / 8,620 km</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">LHR</span>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">London T5</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Altitude</span>
+              <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">39,000 ft</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Ground Speed</span>
+              <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">492 kts</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Est. Arrival</span>
+              <p class="font-headline text-title-md text-royal-blue tabular-nums" data-design-text-token="title-md">14:22 GMT</p>
+            </div>
+          </div>
+        </article>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Aircraft Flights (G-ZBKA)</h2>
+            <span class="font-body text-label-sm text-royal-blue" data-design-text-token="label-sm">Next 3 Legs</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="p-gutter-sm rounded-card bg-porcelain border border-royal-blue/30 flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">BA 286</span>
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">SFO → LHR</span>
+              </div>
+              <span class="font-headline text-label-sm text-royal-blue" data-design-text-token="label-sm">In Flight</span>
+            </div>
+
+            <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">BA 117</span>
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">LHR → JFK</span>
+              </div>
+              <span class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">Dep 17:45</span>
+            </div>
+
+            <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">BA 174</span>
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">JFK → LHR</span>
+              </div>
+              <span class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">Tomorrow 19:10</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Boarding Pass & Arrival Widgets -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Boarding Pass &amp; Arrival Widgets</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Tablet Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-flight-radar/LiveFlightRadar.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">radar</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Radar</span>
+          </a>
+          <a href="../boarding-arrival-hub/BoardingArrivalHub.html" aria-current="page" class="w-full py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">confirmation_number</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Passes</span>
+          </a>
+          <a href="../rail-tracker/RailTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter-livery/SkySpotterLivery.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Spotter</span>
+          </a>
+          <a href="../offline-flight-tracker/OfflineFlightTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_off</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Offline</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-headline text-label-sm text-slate-muted" data-design-text-token="label-sm">GPS</span>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+      <header class="flex items-center justify-between gap-gutter-md">
+        <div>
+          <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">Boarding Pass &amp; Arrival Hub</h1>
+          <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Add a boarding pass to activate live arrival widgets and gate alerts.</p>
+        </div>
+
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-royal-blue text-pure-white hover:bg-light-primary transition-colors duration-state-change shadow-sm">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_scanner</span>
+          <span class="font-headline text-label-lg" data-design-text-token="label-lg">Scan Boarding Pass</span>
+        </button>
+      </header>
+
+      <!-- Top Grid: Boarding Pass Entry + Active Digital Boarding Pass -->
+      <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
+        <article class="col-span-5 bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+          <div class="flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">Quick Pass Entry</h2>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-lg text-ink" data-design-text-token="label-lg">Booking Reference (PNR) or Flight</span>
+              <input type="text" value="XK94LP" placeholder="e.g. BA286 or XK94LP" class="w-full px-gutter-md py-gutter-sm rounded-card bg-porcelain border border-light-outline-variant text-ink font-headline text-title-md focus:border-royal-blue focus:ring-1 focus:ring-royal-blue">
+            </label>
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-lg text-ink" data-design-text-token="label-lg">Passenger Last Name</span>
+              <input type="text" value="MORGAN" placeholder="Surname on ticket" class="w-full px-gutter-md py-gutter-sm rounded-card bg-porcelain border border-light-outline-variant text-ink font-headline text-title-md focus:border-royal-blue focus:ring-1 focus:ring-royal-blue">
+            </label>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" class="flex-1 inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-royal-blue text-pure-white hover:bg-light-primary transition-colors duration-state-change shadow-sm">
+              <span class="font-headline text-label-lg" data-design-text-token="label-lg">Import Flight</span>
+            </button>
+            <button type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded-full bg-porcelain text-ink border border-light-outline-variant hover:bg-light-surface-container-high transition-colors duration-state-change">
+              <span class="font-headline text-label-lg" data-design-text-token="label-lg">Upload PDF</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Active Digital Boarding Pass (Deep Navy Hero Card) -->
+        <article class="col-span-7 bg-deep-navy text-pure-white rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="px-gutter-md py-gutter-xs rounded-full bg-royal-blue text-pure-white font-headline text-label-sm" data-design-text-token="label-sm">BA 286</span>
+              <span class="font-body text-body-md text-pure-white/80" data-design-text-token="body-md">British Airways · Club World</span>
+            </div>
+            <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">PNR: XK94LP</span>
+          </div>
+
+          <div class="grid grid-cols-3 items-center gap-gutter-md py-gutter-sm border-y border-pure-white/15">
+            <div>
+              <span class="font-headline text-display-lg text-pure-white" data-design-text-token="display-lg">SFO</span>
+              <p class="font-body text-body-md text-pure-white/75" data-design-text-token="body-md">San Francisco · Intl</p>
+            </div>
+            <div class="flex flex-col items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-headline-md text-pure-white" aria-hidden="true">flight</span>
+              <span class="font-body text-label-sm text-pure-white/75 tabular-nums" data-design-text-token="label-sm">10h 15m</span>
+            </div>
+            <div class="text-right">
+              <span class="font-headline text-display-lg text-pure-white" data-design-text-token="display-lg">LHR</span>
+              <p class="font-body text-body-md text-pure-white/75" data-design-text-token="body-md">London Heathrow · T5</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-gutter-md items-center">
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Terminal / Gate</span>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">T5 · B42</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Seat</span>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">06A</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Group</span>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">Group 1</p>
+            </div>
+            <div class="flex justify-end">
+              <div class="w-16 h-16 bg-pure-white rounded-md p-gutter-xs flex items-center justify-center" aria-label="Boarding pass barcode">
+                <svg viewBox="0 0 32 32" class="w-full h-full">
+                  <rect x="2" y="2" width="8" height="8" fill="#0B1F4D"></rect>
+                  <rect x="22" y="2" width="8" height="8" fill="#0B1F4D"></rect>
+                  <rect x="2" y="22" width="8" height="8" fill="#0B1F4D"></rect>
+                  <rect x="12" y="4" width="4" height="4" fill="#0B1F4D"></rect>
+                  <rect x="14" y="12" width="6" height="6" fill="#1F5BFF"></rect>
+                  <rect x="4" y="14" width="6" height="4" fill="#0B1F4D"></rect>
+                  <rect x="22" y="14" width="6" height="4" fill="#0B1F4D"></rect>
+                  <rect x="14" y="22" width="4" height="6" fill="#0B1F4D"></rect>
+                  <rect x="22" y="22" width="8" height="8" fill="#0B1F4D"></rect>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Bottom Section: Live Flight Arrival Widgets -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">Live Arrival Widgets</h2>
+          <span class="font-body text-label-sm text-royal-blue" data-design-text-token="label-sm">Auto-updating every 30s</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-royal-blue text-pure-white rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-lg" data-design-text-token="label-lg">Touchdown ETA</span>
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">flight_land</span>
+            </div>
+            <div>
+              <p class="font-headline text-display-lg tabular-nums" data-design-text-token="display-lg">02:14</p>
+              <p class="font-body text-label-sm text-pure-white" data-design-text-token="label-sm">Landing at 14:22 GMT (12m early)</p>
+            </div>
+          </article>
+
+          <article class="bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-lg text-slate-muted" data-design-text-token="label-lg">Baggage Claim</span>
+              <span class="material-symbols-outlined text-title-lg text-royal-blue" aria-hidden="true">luggage</span>
+            </div>
+            <div>
+              <p class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">Carousel 07</p>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Est. bags on belt 14:48 GMT</p>
+            </div>
+          </article>
+
+          <article class="bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-lg text-slate-muted" data-design-text-token="label-lg">London Weather</span>
+              <span class="material-symbols-outlined text-title-lg text-royal-blue" aria-hidden="true">partly_cloudy_day</span>
+            </div>
+            <div>
+              <p class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">9°C · Clear</p>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Wind 11 kts WSW · Visibility 10 km</p>
+            </div>
+          </article>
+
+          <article class="bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-body text-label-lg text-slate-muted" data-design-text-token="label-lg">Heathrow Express</span>
+              <span class="material-symbols-outlined text-title-lg text-royal-blue" aria-hidden="true">train</span>
+            </div>
+            <div>
+              <p class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">15:02 Dep</p>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Platform 1 · 15m to Paddington</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Sky Overhead · Wide-Body & Special Livery -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Sky Overhead · Wide-Body &amp; Special Livery</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Tablet Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-flight-radar/LiveFlightRadar.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">radar</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Radar</span>
+          </a>
+          <a href="../boarding-arrival-hub/BoardingArrivalHub.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">confirmation_number</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Passes</span>
+          </a>
+          <a href="../rail-tracker/RailTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter-livery/SkySpotterLivery.html" aria-current="page" class="w-full py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Spotter</span>
+          </a>
+          <a href="../offline-flight-tracker/OfflineFlightTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_off</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Offline</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-headline text-label-sm text-slate-muted" data-design-text-token="label-sm">GPS</span>
+      </div>
+    </aside>
+
+    <!-- Main Sky Spotter Content -->
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+      <header class="flex items-center justify-between gap-gutter-md">
+        <div>
+          <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">Overhead Sky Spotter</h1>
+          <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Wide-body and special livery aircraft passing above your current horizon.</p>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-royal-blue text-pure-white font-body text-label-sm shadow-sm" data-design-text-token="label-sm">Radius: 65 km</span>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white border border-light-outline-variant text-ink font-headline text-label-sm tabular-nums shadow-sm" data-design-text-token="label-sm">51.507° N, 0.127° W</span>
+        </div>
+      </header>
+
+      <!-- Hero Featured Wide-Body Overhead (Deep Navy Hero Card) -->
+      <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
+        <article class="col-span-8 bg-deep-navy rounded-card overflow-hidden flex flex-col text-pure-white shadow-md">
+          <div class="relative">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDUU61LiMRJAMCLgzhO-jZ6j9jiwoOz1o16UDqVPalGMJJge8tB-kJ7c5_HY_axCWoic7Xzeorcw7bIt8WWlY9Ibast0Y_t-oD3bt6I1NwgONYOpFcXwcd9BZNOnc1rQ-gLUeNsRmZOwpG5ze3DlNIHmPCGxvnAhDvkTVMfaOB0b3bjNFpUaDEmiuL2AeBdJ_hpta6LzkU9KRT94WtENnxh3q7T9ayvdq0JGgfoyL0V1tycApaviARFx5aiIw" alt="Airbus A380-800 in cobalt blue and white special livery" class="w-full h-64 object-cover">
+            <div class="p-gutter-md bg-deep-navy/90 backdrop-blur-md flex items-center justify-between border-t border-pure-white/15">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="px-gutter-md py-gutter-xs rounded-full bg-royal-blue text-pure-white font-body text-label-sm" data-design-text-token="label-sm">Directly Overhead</span>
+                <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white/15 text-pure-white font-body text-label-sm" data-design-text-token="label-sm">Special Livery</span>
+              </div>
+              <span class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">Elevation 64° · 4.2 km away</span>
+            </div>
+          </div>
+
+          <div class="p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div>
+                <h2 class="font-headline text-headline-md text-pure-white" data-design-text-token="headline-md">Airbus A380-800 · Emirates &#34;Destination Dubai&#34;</h2>
+                <p class="font-body text-body-md text-pure-white/75" data-design-text-token="body-md">Flight EK 002 · London Heathrow (LHR) → Dubai (DXB) · Reg A6-EEU</p>
+              </div>
+              <a href="../live-flight-radar/LiveFlightRadar.html" class="px-gutter-md py-gutter-sm rounded-full bg-royal-blue text-pure-white font-headline text-label-lg shrink-0">
+                <span data-design-text-token="label-lg">Track on Radar</span>
+              </a>
+            </div>
+
+            <div class="grid grid-cols-4 gap-gutter-md pt-gutter-md border-t border-pure-white/15">
+              <div>
+                <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Altitude</span>
+                <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">36,000 ft</p>
+              </div>
+              <div>
+                <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Wingspan</span>
+                <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">79.8 m</p>
+              </div>
+              <div>
+                <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Engines</span>
+                <p class="font-headline text-title-md text-pure-white" data-design-text-token="title-md">4× GP7200</p>
+              </div>
+              <div>
+                <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">ETA DXB</span>
+                <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">06h 42m</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Right 4 Columns: Nearby Wide-Bodies & Special Liveries -->
+        <aside class="col-span-4 bg-pure-white text-ink border border-light-outline-variant rounded-card p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Nearby Wide-Bodies</h2>
+            <span class="font-headline text-label-sm text-royal-blue tabular-nums" data-design-text-token="label-sm">3 Active</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <article class="p-gutter-md rounded-card bg-porcelain border border-light-outline-variant flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">LH 401 · B747-8i</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm" data-design-text-token="label-sm">Retro Livery</span>
+              </div>
+              <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">JFK → FRA · 18 km North · 37,000 ft</p>
+            </article>
+
+            <article class="p-gutter-md rounded-card bg-porcelain border border-light-outline-variant flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">SQ 322 · A350-900</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-pure-white border border-light-outline-variant text-ink font-body text-label-sm" data-design-text-token="label-sm">Wide-Body</span>
+              </div>
+              <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">SIN → LHR · 29 km East · 12,400 ft</p>
+            </article>
+
+            <article class="p-gutter-md rounded-card bg-porcelain border border-light-outline-variant flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-headline text-title-md text-ink" data-design-text-token="title-md">NH 211 · B777-300ER</span>
+                <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm" data-design-text-token="label-sm">Star Wars Jet</span>
+              </div>
+              <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">HND → LHR · 44 km NE · 24,000 ft</p>
+            </article>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Offline Flight & ETA -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Offline Flight &amp; ETA</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Tablet Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-flight-radar/LiveFlightRadar.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">radar</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Radar</span>
+          </a>
+          <a href="../boarding-arrival-hub/BoardingArrivalHub.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">confirmation_number</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Passes</span>
+          </a>
+          <a href="../rail-tracker/RailTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter-livery/SkySpotterLivery.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Spotter</span>
+          </a>
+          <a href="../offline-flight-tracker/OfflineFlightTracker.html" aria-current="page" class="w-full py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">cloud_off</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Offline</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-headline text-label-sm text-slate-muted" data-design-text-token="label-sm">GPS</span>
+      </div>
+    </aside>
+
+    <!-- Main Offline Flight & ETA Workspace -->
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+      <header class="flex items-center justify-between gap-gutter-md">
+        <div>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">Offline Flight &amp; ETA</h1>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm" data-design-text-token="label-sm">Airplane Mode Ready</span>
+          </div>
+          <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">No Wi-Fi needed. Live position estimated from cached great-circle trajectory and onboard GPS.</p>
+        </div>
+
+        <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-pure-white text-ink border border-light-outline-variant hover:bg-porcelain transition-colors duration-state-change shadow-sm">
+          <span class="material-symbols-outlined text-title-md text-royal-blue" aria-hidden="true">download_done</span>
+          <span class="font-headline text-label-lg" data-design-text-token="label-lg">Cached 14m ago</span>
+        </button>
+      </header>
+
+      <!-- Offline Vector Route Map + Destination Progress -->
+      <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
+        <article class="col-span-8 bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-headline text-label-lg text-royal-blue" data-design-text-token="label-lg">BA 286 · G-ZBKA</span>
+              <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">Where Your Plane Is Going: San Francisco → London</h2>
+            </div>
+            <span class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">62.4° N, 38.1° W</span>
+          </div>
+
+          <div class="rounded-card overflow-hidden border border-light-outline-variant bg-porcelain">
+            <svg viewBox="0 0 640 240" class="w-full h-56 object-cover" aria-label="Offline cached great-circle route map from SFO to LHR">
+              <rect width="640" height="240" fill="#DCE7F7"></rect>
+              <g stroke="#CFDDF2" stroke-width="1">
+                <line x1="0" y1="60" x2="640" y2="60"></line>
+                <line x1="0" y1="120" x2="640" y2="120"></line>
+                <line x1="0" y1="180" x2="640" y2="180"></line>
+                <line x1="160" y1="0" x2="160" y2="240"></line>
+                <line x1="320" y1="0" x2="320" y2="240"></line>
+                <line x1="480" y1="0" x2="480" y2="240"></line>
+              </g>
+              <path d="M 20 80 L 170 70 L 210 150 L 130 210 L 30 190 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+              <path d="M 290 25 L 365 20 L 380 85 L 315 100 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+              <path d="M 465 70 L 610 55 L 620 195 L 480 205 L 450 130 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+              <path d="M 95 145 Q 310 25 535 125" stroke="#9BB4DE" stroke-width="3" stroke-dasharray="5 5" fill="none"></path>
+              <path d="M 95 145 Q 250 48 415 86" stroke="#1F5BFF" stroke-width="4" fill="none"></path>
+              <circle cx="95" cy="145" r="6" fill="#0B1F4D" stroke="#FFFFFF" stroke-width="2"></circle>
+              <text x="82" y="168" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">SFO</text>
+              <circle cx="535" cy="125" r="6" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="2"></circle>
+              <text x="522" y="148" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">LHR</text>
+              <g transform="translate(415, 86) rotate(102)">
+                <circle cx="0" cy="0" r="14" fill="#1F5BFF" fill-opacity="0.18"></circle>
+                <path d="M0 -10 L2.5 -2.5 L9 2 L9 3.5 L2.5 1.5 L2.5 7 L5 9 L5 10.5 L0 9 L-5 10.5 L-5 9 L-2.5 7 L-2.5 1.5 L-9 3.5 L-9 2 L-2.5 -2.5 Z" fill="#1F5BFF"></path>
+              </g>
+            </svg>
+          </div>
+
+          <div class="grid grid-cols-3 gap-gutter-md">
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Distance Remaining</span>
+              <p class="font-headline text-title-lg text-ink tabular-nums" data-design-text-token="title-lg">1,780 km</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Est. Cruise Speed</span>
+              <p class="font-headline text-title-lg text-ink tabular-nums" data-design-text-token="title-lg">895 km/h</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Progress</span>
+              <p class="font-headline text-title-lg text-royal-blue tabular-nums" data-design-text-token="title-lg">79%</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Right 4 Columns: All Estimated Times Breakdown -->
+        <aside class="col-span-4 bg-pure-white text-ink border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+          <div class="flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">All Estimated Times</h2>
+
+            <!-- Deep Navy Hero Card -->
+            <div class="p-gutter-md rounded-card bg-deep-navy text-pure-white flex items-center justify-between">
+              <div>
+                <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Time to Touchdown</span>
+                <p class="font-headline text-headline-lg tabular-nums" data-design-text-token="headline-lg">02h 14m</p>
+              </div>
+              <span class="material-symbols-outlined text-headline-lg text-pure-white" aria-hidden="true">schedule</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Est. Landing (Local LHR)</span>
+                <span class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">14:22 GMT</span>
+              </div>
+              <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Taxi &amp; Gate Arrival</span>
+                <span class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">14:34 GMT</span>
+              </div>
+              <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+                <span class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Passport &amp; Baggage</span>
+                <span class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">~28 min</span>
+              </div>
+              <div class="p-gutter-sm rounded-card bg-light-secondary-container border border-royal-blue flex items-center justify-between">
+                <span class="font-body text-label-lg text-ink" data-design-text-token="label-lg">Total Door-to-City</span>
+                <span class="font-headline text-title-md text-royal-blue tabular-nums" data-design-text-token="title-md">03h 08m</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Saved offline: 2 routes (34 MB total)</p>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Rail & Train Tracker -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Rail &amp; Train Tracker</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Tablet Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-flight-radar/LiveFlightRadar.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">radar</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Radar</span>
+          </a>
+          <a href="../boarding-arrival-hub/BoardingArrivalHub.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">confirmation_number</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Passes</span>
+          </a>
+          <a href="../rail-tracker/RailTracker.html" aria-current="page" class="w-full py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter-livery/SkySpotterLivery.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Spotter</span>
+          </a>
+          <a href="../offline-flight-tracker/OfflineFlightTracker.html" class="w-full py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_off</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Offline</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-headline text-label-sm text-slate-muted" data-design-text-token="label-sm">GPS</span>
+      </div>
+    </aside>
+
+    <!-- Main Split-Pane Rail Workspace -->
+    <main class="flex-1 grid grid-cols-12 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Left 7 Columns: Light Live Rail Corridor Map -->
+      <section class="col-span-7 relative bg-porcelain border-r border-light-outline-variant flex flex-col justify-between overflow-hidden">
+        <svg viewBox="0 0 700 760" class="w-full h-full object-cover absolute inset-0" aria-label="Live high-speed rail corridor map from London to Paris">
+          <rect width="700" height="760" fill="#DCE7F7"></rect>
+          <g stroke="#CFDDF2" stroke-width="1">
+            <line x1="0" y1="150" x2="700" y2="150"></line>
+            <line x1="0" y1="300" x2="700" y2="300"></line>
+            <line x1="0" y1="450" x2="700" y2="450"></line>
+            <line x1="0" y1="600" x2="700" y2="600"></line>
+            <line x1="175" y1="0" x2="175" y2="760"></line>
+            <line x1="350" y1="0" x2="350" y2="760"></line>
+            <line x1="525" y1="0" x2="525" y2="760"></line>
+          </g>
+          <path d="M 40 40 L 340 40 L 310 270 L 80 310 L 40 200 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+          <path d="M 280 410 L 660 340 L 660 720 L 240 720 L 210 530 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.5"></path>
+          <path d="M 160 150 L 250 240 L 335 425 L 445 535 L 490 620" stroke="#9BB4DE" stroke-width="4" fill="none"></path>
+          <path d="M 160 150 L 250 240 L 335 425 L 410 500" stroke="#1F5BFF" stroke-width="5" fill="none"></path>
+          <g>
+            <circle cx="160" cy="150" r="7" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="2"></circle>
+            <text x="175" y="154" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">LONDON ST PANCRAS</text>
+            <circle cx="250" cy="240" r="5" fill="#FFFFFF" stroke="#1F5BFF" stroke-width="2"></circle>
+            <text x="264" y="244" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">ASHFORD INTL</text>
+            <circle cx="335" cy="425" r="5" fill="#FFFFFF" stroke="#1F5BFF" stroke-width="2"></circle>
+            <text x="349" y="429" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">CALAIS FRETHUN</text>
+            <circle cx="490" cy="620" r="7" fill="#0B1F4D" stroke="#FFFFFF" stroke-width="2"></circle>
+            <text x="505" y="624" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">PARIS GARE DU NORD</text>
+          </g>
+          <g transform="translate(410, 500)">
+            <circle cx="0" cy="0" r="16" fill="#1F5BFF" fill-opacity="0.22"></circle>
+            <circle cx="0" cy="0" r="8" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="2.5"></circle>
+          </g>
+        </svg>
+
+        <!-- Top Rail Search Bar -->
+        <header class="relative z-10 p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm bg-pure-white/90 backdrop-blur-md border border-light-outline-variant rounded-full px-gutter-md py-gutter-sm w-80 shadow-sm">
+            <span class="material-symbols-outlined text-slate-muted text-title-md" aria-hidden="true">search</span>
+            <input type="search" value="Eurostar 9024" aria-label="Search train number or station" class="bg-transparent border-0 p-0 text-ink font-headline text-title-md focus:ring-0 w-full">
+          </div>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink font-body text-label-sm shadow-sm" data-design-text-token="label-sm">LGV Nord · Live GPS</span>
+        </header>
+
+        <!-- Floating Live Speed & Next Station Widget (Deep Navy Hero Card) -->
+        <div class="relative z-10 p-gutter-lg">
+          <article class="bg-deep-navy rounded-card p-gutter-md flex items-center justify-between gap-gutter-md text-pure-white shadow-lg">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">speed</span>
+              </div>
+              <div>
+                <p class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Current Rail Speed</p>
+                <p class="font-headline text-headline-md text-pure-white tabular-nums" data-design-text-token="headline-md">300 km/h</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Arriving Paris Gare du Nord</p>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">in 38 min · Platform 9</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Right 5 Columns: Train Detail, Ticket & Station Stops -->
+      <section class="col-span-5 bg-pure-white text-ink p-gutter-lg flex flex-col gap-gutter-lg">
+        <header class="flex items-start justify-between gap-gutter-md">
+          <div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">ES 9024</span>
+              <span role="status" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue">
+                <span class="font-body text-label-sm" data-design-text-token="label-sm">On Time</span>
+              </span>
+            </div>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Eurostar e320 · High-Speed Rail</p>
+          </div>
+          <span class="font-headline text-label-lg text-royal-blue bg-porcelain px-gutter-md py-gutter-xs rounded-full" data-design-text-token="label-lg">Coach 14 · 61</span>
+        </header>
+
+        <div class="rounded-card overflow-hidden border border-light-outline-variant bg-porcelain">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrAWsUUANbySNmjdPgEVPjRbkzTZuPLt-_7MdFNjjmqxqlI4KMV549zc46NUbhX_jCHjblkn5vw0gUfKkhp6OyNoMagy1my67Mmqjs5VjYXjK66-VHUuQUfIR2-P9j2oTjHhYQvT3wWxe_Epwnhm5Ov6j40uJjgugklpmfzdZUH3vqqIIC7wj2KSFJntbTbCRTzlqRKeH3rjkPZOVmQ_A-V4nhBQn8dCKMIt9OzpBkkJpdVjoxb-MrdMWA" alt="High-speed passenger train in black, white, and blue livery" class="w-full h-36 object-cover">
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <h2 class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Route Stops &amp; Estimated Times</h2>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+              <div>
+                <p class="font-body text-title-md text-ink" data-design-text-token="title-md">London St Pancras Intl</p>
+                <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Departed Platform 6</p>
+              </div>
+              <span class="font-headline text-label-lg text-slate-muted tabular-nums" data-design-text-token="label-lg">11:31 GMT</span>
+            </div>
+
+            <div class="p-gutter-sm rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between">
+              <div>
+                <p class="font-body text-title-md text-ink" data-design-text-token="title-md">Calais-Frethun</p>
+                <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Passed Channel Tunnel</p>
+              </div>
+              <span class="font-headline text-label-lg text-slate-muted tabular-nums" data-design-text-token="label-lg">13:08 CET</span>
+            </div>
+
+            <div class="p-gutter-sm rounded-card bg-light-secondary-container border border-royal-blue flex items-center justify-between">
+              <div>
+                <p class="font-body text-title-md text-ink" data-design-text-token="title-md">Paris Gare du Nord</p>
+                <p class="font-body text-label-sm text-royal-blue" data-design-text-token="label-sm">Final Destination · Platform 9</p>
+              </div>
+              <span class="font-headline text-title-md text-royal-blue tabular-nums" data-design-text-token="title-md">14:47 CET</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <article class="bg-porcelain border border-light-outline-variant rounded-card p-gutter-md">
+            <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Metro Connection</span>
+            <p class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Line 4 &amp; RER B</p>
+            <p class="font-body text-label-sm text-royal-blue" data-design-text-token="label-sm">Every 3 min</p>
+          </article>
+          <article class="bg-porcelain border border-light-outline-variant rounded-card p-gutter-md">
+            <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Paris Weather</span>
+            <p class="font-headline text-title-lg text-ink tabular-nums" data-design-text-token="title-lg">11°C · Dry</p>
+            <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Light breeze</p>
+          </article>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Live Map -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Live Map</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg z-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-map/LiveMap.html" aria-current="page" class="w-full min-h-[44px] py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">map</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+          <a href="../plane-details/PlaneDetails.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">luggage</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">My Trips</span>
+          </a>
+          <a href="../trains-home/TrainsHome.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter/SkySpotter.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Sky Spotter</span>
+          </a>
+          <a href="../alert-settings/AlertSettings.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">LIVE</span>
+      </div>
+    </aside>
+
+    <!-- Full-Screen Light Vector Map Canvas -->
+    <main class="flex-1 relative min-h-[1024px] overflow-hidden bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <svg viewBox="0 0 1114 834" class="w-full h-full object-cover absolute inset-0" aria-label="Full-screen OpenStreetMap light vector flight map">
+        <rect width="1114" height="834" fill="#DCE7F7"></rect>
+        <g stroke="#CFDDF2" stroke-width="1">
+          <line x1="0" y1="166" x2="1114" y2="166"></line>
+          <line x1="0" y1="332" x2="1114" y2="332"></line>
+          <line x1="0" y1="498" x2="1114" y2="498"></line>
+          <line x1="0" y1="664" x2="1114" y2="664"></line>
+          <line x1="222" y1="0" x2="222" y2="834"></line>
+          <line x1="444" y1="0" x2="444" y2="834"></line>
+          <line x1="666" y1="0" x2="666" y2="834"></line>
+          <line x1="888" y1="0" x2="888" y2="834"></line>
+        </g>
+        <path d="M 40 90 L 280 70 L 350 210 L 250 380 L 90 340 L 20 190 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+        <path d="M 380 120 L 640 85 L 820 140 L 910 310 L 790 520 L 580 540 L 420 390 L 350 250 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+        <path d="M 520 550 L 760 540 L 810 740 L 590 790 L 490 680 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+        <!-- Royal Blue Flight Paths -->
+        <path d="M 180 220 Q 430 110 720 270" stroke="#1F5BFF" stroke-width="2.5" fill="none"></path>
+        <path d="M 230 270 Q 470 360 660 440" stroke="#648BFF" stroke-width="1.5" stroke-dasharray="5 5" fill="none"></path>
+        <path d="M 440 200 Q 590 150 760 220" stroke="#1F5BFF" stroke-width="1.8" fill="none" opacity="0.7"></path>
+        <!-- Airport Nodes -->
+        <circle cx="180" cy="220" r="4.5" fill="#1F5BFF"></circle>
+        <text x="190" y="224" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">JFK</text>
+        <circle cx="720" cy="270" r="5.5" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="1.5"></circle>
+        <text x="732" y="274" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">DEL</text>
+        <circle cx="440" cy="200" r="4.5" fill="#1F5BFF"></circle>
+        <text x="450" y="204" fill="#5B6475" font-family="Inter, sans-serif" font-size="12" font-weight="600">LHR</text>
+        <!-- Plane Icons Rotated to Heading -->
+        <g transform="translate(510, 178) rotate(-68)">
+          <circle cx="0" cy="0" r="16" fill="#1F5BFF" fill-opacity="0.18"></circle>
+          <path d="M0 -10 L2.5 -2.5 L9 2 L9 3.5 L2.5 1.5 L2.5 7 L5 9 L5 10.5 L0 9 L-5 10.5 L-5 9 L-2.5 7 L-2.5 1.5 L-9 3.5 L-9 2 L-2.5 -2.5 Z" fill="#1F5BFF"></path>
+        </g>
+        <g transform="translate(360, 165) rotate(82)">
+          <path d="M0 -8 L2 -2 L7.5 1.5 L7.5 3 L2 1.2 L2 5.5 L4 7 L4 8.5 L0 7 L-4 8.5 L-4 7 L-2 5.5 L-2 1.2 L-7.5 3 L-7.5 1.5 L-2 -2 Z" fill="#0B1F4D"></path>
+        </g>
+        <g transform="translate(610, 415) rotate(112)">
+          <path d="M0 -8 L2 -2 L7.5 1.5 L7.5 3 L2 1.2 L2 5.5 L4 7 L4 8.5 L0 7 L-4 8.5 L-4 7 L-2 5.5 L-2 1.2 L-7.5 3 L-7.5 1.5 L-2 -2 Z" fill="#0B1F4D"></path>
+        </g>
+      </svg>
+
+      <!-- Floating Top-Left Search & Filter Chips -->
+      <header class="relative z-10 p-gutter-lg flex flex-col gap-gutter-md max-w-2xl">
+        <div class="flex items-center gap-gutter-sm bg-pure-white/90 backdrop-blur-md border border-light-outline-variant rounded-full px-gutter-md min-h-[48px] shadow-sm">
+          <span class="material-symbols-outlined text-slate-muted text-title-md" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search flight number, airport, or route..." aria-label="Search flight number, airport, or route" class="w-full bg-transparent border-0 text-ink font-body text-body-md placeholder:text-slate-muted focus:ring-0">
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Aircraft filters">
+          <button type="button" class="min-h-[44px] px-gutter-md rounded-full bg-royal-blue text-pure-white font-headline text-label-lg inline-flex items-center gap-gutter-xs shadow-sm">
+            <span data-design-text-token="label-lg">All</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink hover:border-royal-blue font-body text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change shadow-sm">
+            <span data-design-text-token="label-lg">My flights</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink hover:border-royal-blue font-body text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change shadow-sm">
+            <span data-design-text-token="label-lg">Wide-body</span>
+          </button>
+          <button type="button" class="min-h-[44px] px-gutter-md rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink hover:border-royal-blue font-body text-label-lg inline-flex items-center gap-gutter-xs transition-colors duration-state-change shadow-sm">
+            <span data-design-text-token="label-lg">Special livery</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Right Floating Panel: My Next Trip & Leave Home Countdown -->
+      <aside class="absolute top-gutter-lg right-gutter-lg z-10 w-96 bg-pure-white/95 backdrop-blur-md border border-light-outline-variant rounded-card p-gutter-lg flex flex-col gap-gutter-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <span class="font-headline text-label-lg text-royal-blue" data-design-text-token="label-lg">My Next Trip</span>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm">
+            <span class="w-2 h-2 rounded-full bg-royal-blue" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm">LIVE</span>
+          </span>
+        </div>
+
+        <!-- Deep Navy Hero Card: Leave Home Countdown -->
+        <div class="p-gutter-md rounded-card bg-deep-navy text-pure-white flex flex-col gap-gutter-xs">
+          <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">When to leave</span>
+          <p class="font-headline text-headline-lg text-pure-white tabular-nums" data-design-text-token="headline-lg">Leave home in 1h 25m</p>
+          <p class="font-body text-body-md text-pure-white/75 tabular-nums" data-design-text-token="body-md">38 min drive to Terminal 3 · Security ~15 min</p>
+        </div>
+
+        <!-- Flight Summary -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-headline text-title-lg text-ink tabular-nums" data-design-text-token="title-lg">AI 101 · DEL → JFK</span>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm">
+              <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+              <span data-design-text-token="label-sm">On Time</span>
+            </span>
+          </div>
+          <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Airbus A350-900 · Terminal 3 · Gate G14</p>
+          <div class="grid grid-cols-2 gap-gutter-md pt-gutter-sm border-t border-light-outline-variant">
+            <div>
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Departs</span>
+              <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">02:05 IST</p>
+            </div>
+            <div class="text-right">
+              <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Arrives</span>
+              <p class="font-headline text-title-md text-royal-blue tabular-nums" data-design-text-token="title-md">07:15 EST</p>
+            </div>
+          </div>
+        </div>
+
+        <a href="../plane-details/PlaneDetails.html" class="w-full min-h-[44px] px-gutter-lg rounded-full bg-royal-blue hover:bg-light-primary text-pure-white font-headline text-label-lg inline-flex items-center justify-center gap-gutter-sm transition-colors duration-state-change shadow-sm">
+          <span data-design-text-token="label-lg">Open Aircraft Details</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+        </a>
+      </aside>
+
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Plane Details -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Plane Details</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg z-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-map/LiveMap.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">map</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+          <a href="../plane-details/PlaneDetails.html" aria-current="page" class="w-full min-h-[44px] py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">luggage</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">My Trips</span>
+          </a>
+          <a href="../trains-home/TrainsHome.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter/SkySpotter.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Sky Spotter</span>
+          </a>
+          <a href="../alert-settings/AlertSettings.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">LIVE</span>
+      </div>
+    </aside>
+
+    <!-- Split View: Left Map + Right Aircraft Details & Today's Timeline -->
+    <main class="flex-1 grid grid-cols-12 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Left 5 Columns: Map with This Aircraft -->
+      <section class="col-span-5 relative bg-porcelain border-r border-light-outline-variant overflow-hidden flex flex-col justify-between">
+        <svg viewBox="0 0 460 834" class="w-full h-full object-cover absolute inset-0" aria-label="Aircraft AI 101 live map position">
+          <rect width="460" height="834" fill="#DCE7F7"></rect>
+          <g stroke="#CFDDF2" stroke-width="1">
+            <line x1="0" y1="208" x2="460" y2="208"></line>
+            <line x1="0" y1="416" x2="460" y2="416"></line>
+            <line x1="0" y1="624" x2="460" y2="624"></line>
+            <line x1="153" y1="0" x2="153" y2="834"></line>
+            <line x1="306" y1="0" x2="306" y2="834"></line>
+          </g>
+          <path d="M 30 180 L 170 150 L 210 290 L 140 420 L 40 360 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+          <path d="M 240 240 L 430 210 L 440 530 L 280 560 L 220 390 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+          <path d="M 380 480 Q 250 280 110 290" stroke="#9BB4DE" stroke-width="2" stroke-dasharray="5 5" fill="none"></path>
+          <path d="M 380 480 Q 305 360 220 310" stroke="#1F5BFF" stroke-width="3" fill="none"></path>
+          <circle cx="380" cy="480" r="5" fill="#1F5BFF"></circle>
+          <text x="392" y="484" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">DEL</text>
+          <circle cx="110" cy="290" r="5" fill="#0B1F4D"></circle>
+          <text x="72" y="294" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">JFK</text>
+          <g transform="translate(220, 310) rotate(-52)">
+            <circle cx="0" cy="0" r="20" fill="#1F5BFF" fill-opacity="0.18"></circle>
+            <path d="M0 -11 L3 -3 L10 2 L10 4 L3 2 L3 8 L5.5 10 L5.5 11.5 L0 10 L-5.5 11.5 L-5.5 10 L-3 8 L-3 2 L-10 4 L-10 2 L-3 -3 Z" fill="#1F5BFF"></path>
+          </g>
+        </svg>
+
+        <div class="relative z-10 p-gutter-lg flex items-center justify-between">
+          <span class="px-gutter-md py-gutter-sm rounded-full bg-pure-white/90 backdrop-blur-md border border-light-outline-variant text-ink font-body text-label-lg inline-flex items-center gap-gutter-xs shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-royal-blue" aria-hidden="true"></span>
+            <span data-design-text-token="label-lg">LIVE · 56.2° N, 37.4° E</span>
+          </span>
+        </div>
+
+        <div class="relative z-10 p-gutter-lg">
+          <a href="../route-map/RouteMap.html" class="w-full min-h-[44px] px-gutter-lg rounded-full bg-royal-blue hover:bg-light-primary text-pure-white font-headline text-label-lg inline-flex items-center justify-center gap-gutter-sm transition-colors duration-state-change shadow-md">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">route</span>
+            <span data-design-text-token="label-lg">Open Full Route Map</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Right 7 Columns: Aircraft Telemetry + Today's Flight Timeline -->
+      <section class="col-span-7 p-gutter-lg flex flex-col gap-gutter-lg bg-porcelain">
+        <header class="flex items-start justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center gap-gutter-sm">
+              <h1 class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">AI 101 · DEL to JFK</h1>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm">
+                <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">On Time</span>
+              </span>
+            </div>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Airbus A350-900 · Registration VT-XXX · Age 1.4 yrs · Air India Signature Livery</p>
+          </div>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white border border-light-outline-variant text-royal-blue font-body text-label-sm shadow-sm" data-design-text-token="label-sm">LIVE</span>
+        </header>
+
+        <!-- Deep Navy Hero Card: Progress & Telemetry -->
+        <article class="bg-deep-navy text-pure-white rounded-card p-gutter-lg flex flex-col gap-gutter-md shadow-md">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Departure</span>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">DEL · Terminal 3 · Gate G14</p>
+            </div>
+            <div class="text-right">
+              <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Arrival</span>
+              <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">JFK · Terminal 4 · Gate B22</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="w-full h-2 rounded-full bg-pure-white/20 overflow-hidden">
+              <div class="w-2/3 h-full bg-royal-blue rounded-full"></div>
+            </div>
+            <div class="flex items-center justify-between font-body text-label-sm text-pure-white/75 tabular-nums">
+              <span data-design-text-token="label-sm">64% flown · 7,520 km</span>
+              <span data-design-text-token="label-sm">05h 18m remaining</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-gutter-md pt-gutter-md border-t border-pure-white/15">
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Altitude</span>
+              <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">38,000 ft</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Speed</span>
+              <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">496 kts</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Heading</span>
+              <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">312° NW</p>
+            </div>
+            <div>
+              <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Aircraft Age</span>
+              <p class="font-headline text-title-md text-pure-white tabular-nums" data-design-text-token="title-md">1.4 yrs</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Earlier and Next Flights Today Timeline -->
+        <article class="bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Today&#39;s Flights for VT-XXX</h2>
+            <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">3 Legs Today</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="p-gutter-md rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <span class="font-body text-label-lg text-slate-muted tabular-nums" data-design-text-token="label-lg">Earlier</span>
+                <div>
+                  <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">AI 865 · BOM → DEL</p>
+                  <p class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">Arrived 00:44 IST (Scheduled 00:20)</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-amber-delay text-pure-white font-body text-label-sm">
+                <span class="material-symbols-outlined text-label-sm" aria-hidden="true">schedule</span>
+                <span data-design-text-token="label-sm">Delayed 24m</span>
+              </span>
+            </div>
+
+            <div class="p-gutter-md rounded-card bg-light-secondary-container border border-royal-blue flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <span class="font-headline text-label-lg text-royal-blue tabular-nums" data-design-text-token="label-lg">Now</span>
+                <div>
+                  <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">AI 101 · DEL → JFK</p>
+                  <p class="font-body text-label-sm text-royal-blue tabular-nums" data-design-text-token="label-sm">In Flight · Est. Arrival 07:15 EST</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-royal-blue text-pure-white font-body text-label-sm">
+                <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                <span data-design-text-token="label-sm">On Time</span>
+              </span>
+            </div>
+
+            <div class="p-gutter-md rounded-card bg-porcelain border border-light-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <span class="font-body text-label-lg text-slate-muted tabular-nums" data-design-text-token="label-lg">Next</span>
+                <div>
+                  <p class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">AI 102 · JFK → DEL</p>
+                  <p class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">Departs 11:30 EST · Terminal 4</p>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-pure-white border border-light-outline-variant text-slate-muted font-body text-label-sm">
+                <span class="material-symbols-outlined text-label-sm" aria-hidden="true">event</span>
+                <span data-design-text-token="label-sm">ESTIMATED</span>
+              </span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Route Map -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Route Map</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg z-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-map/LiveMap.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">map</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+          <a href="../plane-details/PlaneDetails.html" aria-current="page" class="w-full min-h-[44px] py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">luggage</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">My Trips</span>
+          </a>
+          <a href="../trains-home/TrainsHome.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter/SkySpotter.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Sky Spotter</span>
+          </a>
+          <a href="../alert-settings/AlertSettings.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">LIVE</span>
+      </div>
+    </aside>
+
+    <!-- Main Great-Circle Route Map Workspace -->
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg bg-porcelain">
+
+      <!-- Header -->
+      <header class="flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <a href="../plane-details/PlaneDetails.html" aria-label="Back to Plane Details" class="min-h-[44px] min-w-[44px] rounded-full bg-pure-white border border-light-outline-variant text-ink inline-flex items-center justify-center hover:border-royal-blue transition-colors duration-state-change shadow-sm">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          </a>
+          <div>
+            <h1 class="font-headline text-headline-lg text-ink tabular-nums" data-design-text-token="headline-lg">AI 101 · Great-Circle Route</h1>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">New Delhi (DEL) to New York (JFK) · 11,760 km total</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-pure-white border border-light-outline-variant text-ink font-body text-label-sm tabular-nums shadow-sm" data-design-text-token="label-sm">Time Zone: -10h 30m</span>
+          <span class="px-gutter-md py-gutter-xs rounded-full bg-royal-blue text-pure-white font-headline text-label-sm tabular-nums shadow-sm" data-design-text-token="label-sm">05h 18m Remaining</span>
+        </div>
+      </header>
+
+      <!-- Great-Circle Map Card -->
+      <section class="bg-pure-white border border-light-outline-variant rounded-card overflow-hidden relative shadow-sm">
+        <svg viewBox="0 0 1060 360" class="w-full h-80 object-cover" aria-label="Great-circle route from DEL to JFK showing flown solid path and remaining dashed path">
+          <rect width="1060" height="360" fill="#DCE7F7"></rect>
+          <g stroke="#CFDDF2" stroke-width="1">
+            <line x1="0" y1="90" x2="1060" y2="90"></line>
+            <line x1="0" y1="180" x2="1060" y2="180"></line>
+            <line x1="0" y1="270" x2="1060" y2="270"></line>
+            <line x1="212" y1="0" x2="212" y2="360"></line>
+            <line x1="424" y1="0" x2="424" y2="360"></line>
+            <line x1="636" y1="0" x2="636" y2="360"></line>
+            <line x1="848" y1="0" x2="848" y2="360"></line>
+          </g>
+          <path d="M 50 110 L 230 95 L 260 220 L 160 290 L 60 250 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+          <path d="M 380 45 L 480 35 L 495 105 L 410 120 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+          <path d="M 560 95 L 980 85 L 1010 290 L 690 310 L 540 200 Z" fill="#EFF3FA" stroke="#D5DFEE" stroke-width="1.2"></path>
+
+          <!-- Remaining Great-Circle Part (Dashed) -->
+          <path d="M 880 230 Q 510 35 160 190" stroke="#9BB4DE" stroke-width="2.5" stroke-dasharray="6 6" fill="none"></path>
+          <!-- Flown Part (Solid Royal Blue) -->
+          <path d="M 880 230 Q 680 122 470 118" stroke="#1F5BFF" stroke-width="4" fill="none"></path>
+
+          <!-- Waypoints -->
+          <g>
+            <circle cx="755" cy="174" r="4" fill="#1F5BFF"></circle>
+            <text x="742" y="194" fill="#5B6475" font-family="Inter, sans-serif" font-size="11" font-weight="600">KBL</text>
+            <circle cx="625" cy="134" r="4" fill="#1F5BFF"></circle>
+            <text x="612" y="154" fill="#5B6475" font-family="Inter, sans-serif" font-size="11" font-weight="600">BAK</text>
+            <circle cx="330" cy="136" r="4" fill="#648BFF"></circle>
+            <text x="318" y="156" fill="#5B6475" font-family="Inter, sans-serif" font-size="11" font-weight="600">KEF</text>
+          </g>
+
+          <!-- Departure & Arrival Nodes -->
+          <circle cx="880" cy="230" r="6" fill="#1F5BFF" stroke="#FFFFFF" stroke-width="2"></circle>
+          <text x="866" y="254" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">DEL</text>
+          <circle cx="160" cy="190" r="6" fill="#0B1F4D" stroke="#FFFFFF" stroke-width="2"></circle>
+          <text x="148" y="214" fill="#101828" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">JFK</text>
+
+          <!-- Active Aircraft -->
+          <g transform="translate(470, 118) rotate(-85)">
+            <circle cx="0" cy="0" r="18" fill="#1F5BFF" fill-opacity="0.18"></circle>
+            <path d="M0 -10 L2.5 -2.5 L9 2 L9 3.5 L2.5 1.5 L2.5 7 L5 9 L5 10.5 L0 9 L-5 10.5 L-5 9 L-2.5 7 L-2.5 1.5 L-9 3.5 L-9 2 L-2.5 -2.5 Z" fill="#1F5BFF"></path>
+          </g>
+        </svg>
+
+        <!-- Floating Legend over Map -->
+        <div class="absolute bottom-gutter-md left-gutter-md bg-pure-white/90 backdrop-blur-md border border-light-outline-variant rounded-full px-gutter-md py-gutter-xs flex items-center gap-gutter-md shadow-sm">
+          <span class="font-body text-label-sm text-ink" data-design-text-token="label-sm">Solid: Flown (7,520 km)</span>
+          <span class="font-body text-label-sm text-royal-blue" data-design-text-token="label-sm">Dashed: Remaining (4,240 km)</span>
+        </div>
+      </section>
+
+      <!-- Departure, Waypoints & Arrival Cards -->
+      <section class="grid grid-cols-12 gap-gutter-lg items-stretch">
+        <article class="col-span-4 bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Departure</span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-royal-blue font-body text-label-sm" data-design-text-token="label-sm">LIVE</span>
+          </div>
+          <div>
+            <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">DEL · New Delhi</h2>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Indira Gandhi Intl · Terminal 3 · Gate G14</p>
+          </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+            <span class="font-headline text-title-md text-ink tabular-nums" data-design-text-token="title-md">02:05 IST</span>
+            <span class="font-body text-body-md text-royal-blue tabular-nums" data-design-text-token="body-md">19°C · Clear</span>
+          </div>
+        </article>
+
+        <!-- Deep Navy Hero Card: Waypoints & Time Remaining -->
+        <article class="col-span-4 bg-deep-navy text-pure-white rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Active Waypoints</span>
+            <span class="font-body text-label-sm text-pure-white/90 tabular-nums" data-design-text-token="label-sm">-10h 30m shift</span>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between font-body text-body-md">
+              <span class="text-pure-white/75" data-design-text-token="body-md">Passed: KBL · BAK · IST</span>
+              <span class="text-pure-white tabular-nums" data-design-text-token="body-md">09h 12m</span>
+            </div>
+            <div class="flex items-center justify-between font-body text-body-md">
+              <span class="text-pure-white" data-design-text-token="body-md">Next: KEF · YQX · BOS</span>
+              <span class="text-pure-white tabular-nums" data-design-text-token="body-md">05h 18m</span>
+            </div>
+          </div>
+          <div class="pt-gutter-sm border-t border-pure-white/15 flex items-center justify-between">
+            <span class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">Time Remaining</span>
+            <span class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">05h 18m</span>
+          </div>
+        </article>
+
+        <article class="col-span-4 bg-pure-white border border-light-outline-variant rounded-card p-gutter-lg flex flex-col justify-between gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Arrival</span>
+            <span class="px-gutter-sm py-gutter-xs rounded-full bg-porcelain border border-light-outline-variant text-slate-muted font-body text-label-sm" data-design-text-token="label-sm">ESTIMATED</span>
+          </div>
+          <div>
+            <h2 class="font-headline text-headline-md text-ink" data-design-text-token="headline-md">JFK · New York</h2>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">John F. Kennedy Intl · Terminal 4 · Gate B22</p>
+          </div>
+          <div class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between">
+            <span class="font-headline text-title-md text-royal-blue tabular-nums" data-design-text-token="title-md">07:15 EST</span>
+            <span class="font-body text-body-md text-slate-muted tabular-nums" data-design-text-token="body-md">4°C · Wind 14 kts</span>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>
+
+<!-- Add Boarding Pass -->
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeToGo — Add Boarding Pass</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'porcelain': '#F6F8FC',
+        'royal-blue': '#1F5BFF',
+        'deep-navy': '#0B1F4D',
+        'ink': '#101828',
+        'slate-muted': '#5B6475',
+        'amber-delay': '#B45309',
+        'midnight-black': '#05070D',
+        'navy-black': '#0E1424',
+        'electric-blue': '#1F5BFF',
+        'sky-blue': '#7CB3FF',
+        'pure-white': '#FFFFFF',
+        'muted-grey': '#5B6475',
+        'delay-amber': '#B45309',
+        'on-delay-amber': '#FFFFFF',
+        'success': '#0F766E',
+        'on-success': '#FFFFFF',
+        'light-primary': '#1F5BFF',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#E8EFFF',
+        'light-on-primary-container': '#0B1F4D',
+        'light-secondary': '#0B1F4D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E8EEF8',
+        'light-on-secondary-container': '#0B1F4D',
+        'light-tertiary': '#B45309',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F6F8FC',
+        'light-on-background': '#101828',
+        'light-surface': '#F6F8FC',
+        'light-surface-dim': '#E8EDF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FFFFFF',
+        'light-surface-container': '#FFFFFF',
+        'light-surface-container-high': '#EEF2F9',
+        'light-surface-container-highest': '#E3E9F4',
+        'light-on-surface': '#101828',
+        'light-surface-variant': '#EEF2F9',
+        'light-on-surface-variant': '#5B6475',
+        'light-outline': '#667085',
+        'light-outline-variant': '#D0D7E6',
+        'light-inverse-surface': '#0B1F4D',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#7CB3FF',
+        'dark-primary': '#7CB3FF',
+        'dark-on-primary': '#05070D',
+        'dark-primary-container': '#1F5BFF',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#7CB3FF',
+        'dark-on-secondary': '#05070D',
+        'dark-secondary-container': '#162038',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#FFB020',
+        'dark-on-tertiary': '#05070D',
+        'dark-tertiary-container': '#332306',
+        'dark-on-tertiary-container': '#FFB020',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#05070D',
+        'dark-on-background': '#FFFFFF',
+        'dark-surface': '#05070D',
+        'dark-surface-dim': '#05070D',
+        'dark-surface-bright': '#1A2238',
+        'dark-surface-container-lowest': '#05070D',
+        'dark-surface-container-low': '#0E1424',
+        'dark-surface-container': '#0E1424',
+        'dark-surface-container-high': '#161F36',
+        'dark-surface-container-highest': '#1E2945',
+        'dark-on-surface': '#FFFFFF',
+        'dark-surface-variant': '#1A2238',
+        'dark-on-surface-variant': '#8A94A8',
+        'dark-outline': '#5D677A',
+        'dark-outline-variant': '#1E2945',
+        'dark-inverse-surface': '#FFFFFF',
+        'dark-inverse-on-surface': '#05070D',
+        'dark-inverse-primary': '#1F5BFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Inter"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '240ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0..1,0&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-porcelain text-ink font-body antialiased">
+  <div class="min-h-[1024px] flex bg-porcelain" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Navigation Rail -->
+    <aside class="w-20 min-h-[1024px] shrink-0 bg-pure-white border-r border-light-outline-variant flex flex-col items-center justify-between py-gutter-lg z-20" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-gutter-lg w-full">
+        <div class="flex flex-col items-center gap-gutter-xs">
+          <div class="w-11 h-11 rounded-full bg-royal-blue flex items-center justify-center text-pure-white shadow-sm">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">flight_takeoff</span>
+          </div>
+          <span class="font-headline text-label-sm text-ink" data-design-text-token="label-sm">TimeToGo</span>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col items-center gap-gutter-sm w-full px-gutter-sm">
+          <a href="../live-map/LiveMap.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">map</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Map</span>
+          </a>
+          <a href="../add-boarding-pass/AddBoardingPass.html" aria-current="page" class="w-full min-h-[44px] py-gutter-sm rounded-card bg-light-secondary-container text-royal-blue flex flex-col items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 300;" aria-hidden="true">luggage</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">My Trips</span>
+          </a>
+          <a href="../trains-home/TrainsHome.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">train</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Trains</span>
+          </a>
+          <a href="../sky-spotter/SkySpotter.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Sky Spotter</span>
+          </a>
+          <a href="../widget-board/WidgetBoard.html" class="w-full min-h-[44px] py-gutter-sm rounded-card text-slate-muted hover:bg-porcelain hover:text-ink flex flex-col items-center justify-center gap-gutter-xs transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-royal-blue" aria-hidden="true"></span>
+        <span class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">LIVE</span>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 p-gutter-lg grid grid-cols-12 gap-gutter-lg items-start bg-porcelain">
+
+      <!-- Left 7 Columns: Three Clear Entry Options + Add Button Above Keyboard -->
+      <section class="col-span-7 flex flex-col gap-gutter-lg">
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div>
+            <h1 class="font-headline text-headline-lg text-ink" data-design-text-token="headline-lg">Add Boarding Pass</h1>
+            <p class="font-body text-body-md text-slate-muted" data-design-text-token="body-md">Choose how to import your flight or enter your booking details below.</p>
+          </div>
+        </header>
+
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <button type="button" class="min-h-[76px] p-gutter-md rounded-card bg-pure-white border border-light-outline-variant hover:border-royal-blue text-left flex items-center gap-gutter-md transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-light-secondary-container text-royal-blue flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">qr_code_scanner</span>
+            </div>
+            <div>
+              <p class="font-headline text-title-md text-ink" data-design-text-token="title-md">Scan barcode with camera</p>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Aztec, QR, or paper pass</p>
+            </div>
+          </button>
+
+          <button type="button" class="min-h-[76px] p-gutter-md rounded-card bg-pure-white border border-light-outline-variant hover:border-royal-blue text-left flex items-center gap-gutter-md transition-colors duration-state-change shadow-sm">
+            <div class="w-11 h-11 rounded-full bg-light-secondary-container text-royal-blue flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">upload_file</span>
+            </div>
+            <div>
+              <p class="font-headline text-title-md text-ink" data-design-text-token="title-md">Upload image or PDF</p>
+              <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Wallet, screenshot, or ticket PDF</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Option 3: Enter Booking Reference & Last Name (Add Button Visible Above Keyboard) -->
+        <article class="bg-pure-white border border-royal-blue/40 rounded-card p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-ink" data-design-text-token="title-lg">Enter booking reference and last name</h2>
+            <a href="../confirm-pass/ConfirmPass.html" class="min-h-[44px] px-gutter-lg rounded-full bg-royal-blue hover:bg-light-primary text-pure-white font-headline text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-state-change shadow-sm">
+              <span data-design-text-token="label-lg">Add</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-lg text-ink" data-design-text-token="label-lg">Booking Reference (PNR)</span>
+              <input type="text" value="AI9X4K" placeholder="6-character code" class="min-h-[44px] w-full px-gutter-md rounded-card bg-porcelain border border-light-outline-variant text-ink font-headline text-title-md placeholder:text-slate-muted focus:border-royal-blue focus:ring-1 focus:ring-royal-blue">
+            </label>
+
+            <label class="flex flex-col gap-gutter-xs">
+              <span class="font-body text-label-lg text-ink" data-design-text-token="label-lg">Last Name</span>
+              <input type="text" value="SHARMA" placeholder="Passenger surname" class="min-h-[44px] w-full px-gutter-md rounded-card bg-porcelain border border-light-outline-variant text-ink font-headline text-title-md placeholder:text-slate-muted focus:border-royal-blue focus:ring-1 focus:ring-royal-blue">
+            </label>
+          </div>
+
+          <p class="font-body text-label-sm text-slate-muted" data-design-text-token="label-sm">Add stays anchored above the keyboard so you can confirm in one tap.</p>
+        </article>
+      </section>
+
+      <!-- Right 5 Columns: Live Preview of the Pass (Deep Navy Hero Card) -->
+      <aside class="col-span-5 bg-deep-navy text-pure-white rounded-card p-gutter-lg flex flex-col gap-gutter-lg shadow-md">
+        <div class="flex items-center justify-between">
+          <span class="font-body text-label-lg text-pure-white/80" data-design-text-token="label-lg">Live Pass Preview</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-pure-white/15 text-pure-white font-body text-label-sm" data-design-text-token="label-sm">ESTIMATED</span>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="font-headline text-headline-md text-pure-white tabular-nums" data-design-text-token="headline-md">AI 101</p>
+            <p class="font-body text-body-md text-pure-white/75" data-design-text-token="body-md">Air India · Airbus A350-900</p>
+          </div>
+          <span class="font-headline text-title-md text-pure-white/90 tabular-nums" data-design-text-token="title-md">PNR: AI9X4K</span>
+        </div>
+
+        <div class="grid grid-cols-3 items-center py-gutter-md border-y border-pure-white/15">
+          <div>
+            <span class="font-headline text-display-lg text-pure-white" data-design-text-token="display-lg">DEL</span>
+            <p class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">New Delhi · T3</p>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-headline-md text-pure-white" aria-hidden="true">flight</span>
+            <span class="font-body text-label-sm text-pure-white/75 tabular-nums" data-design-text-token="label-sm">15h 40m</span>
+          </div>
+          <div class="text-right">
+            <span class="font-headline text-display-lg text-pure-white" data-design-text-token="display-lg">JFK</span>
+            <p class="font-body text-label-sm text-pure-white/75" data-design-text-token="label-sm">New York · T4</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-md">
+          <div>
+            <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Seat</span>
+            <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">06A</p>
+          </div>
+          <div>
+            <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Gate</span>
+            <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">G14</p>
+          </div>
+          <div class="text-right">
+            <span class="font-body text-label-sm text-pure-white/70" data-design-text-token="label-sm">Boarding</span>
+            <p class="font-headline text-title-lg text-pure-white tabular-nums" data-design-text-token="title-lg">01:20</p>
+          </div>
+        </div>
+
+        <div class="p-gutter-md rounded-card bg-pure-white flex items-center justify-between">
+          <div>
+            <p class="font-headline text-title-md text-ink" data-design-text-token="title-md">SHARMA / A.</p>
+            <p class="font-body text-label-sm text-slate-muted tabular-nums" data-design-text-token="label-sm">29 Dec 2026 · Business</p>
+          </div>
+          <svg viewBox="0 0 36 36" class="w-14 h-14" aria-label="Digital boarding pass barcode">
+            <rect x="2" y="2" width="9" height="9" fill="#0B1F4D"></rect>
+            <rect x="25" y="2" width="9" height="9" fill="#0B1F4D"></rect>
+            <rect x="2" y="25" width="9" height="9" fill="#0B1F4D"></rect>
+            <rect x="14" y="4" width="6" height="4" fill="#0B1F4D"></rect>
+            <rect x="14" y="14" width="8" height="8" fill="#1F5BFF"></rect>
+            <rect x="4" y="15" width="7" height="5" fill="#0B1F4D"></rect>
+            <rect x="25" y="15" width="7" height="5" fill="#0B1F4D"></rect>
+            <rect x="15" y="25" width="5" height="7" fill="#0B1F4D"></rect>
+            <rect x="25" y="25" width="9" height="9" fill="#0B1F4D"></rect>
+          </svg>
+        </div>
+      </aside>
+
+    </main>
+  </div>
+
+
+</body></html>

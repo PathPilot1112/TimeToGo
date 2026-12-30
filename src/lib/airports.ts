@@ -1,3 +1,5 @@
+export type AirportHubTier = 'mega' | 'major' | 'intl';
+
 export interface AirportInfo {
   icao: string;
   iata: string;
@@ -8,6 +10,12 @@ export interface AirportInfo {
   lon: number;
   expressRail: string;
   railMinutes: number;
+  hubTier: AirportHubTier;
+  hubColor: string;
+  elevationFt: number;
+  runways: number;
+  terminals: string;
+  longestRunwayM: number;
 }
 
 export interface RadarRegion {
@@ -29,6 +37,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 77.1,
     expressRail: 'Airport Express Line (Orange)',
     railMinutes: 19,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 777,
+    runways: 4,
+    terminals: 'T1, T2, T3',
+    longestRunwayM: 4430,
   },
   {
     icao: 'VABB',
@@ -40,6 +54,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 72.8656,
     expressRail: 'Mumbai Metro Line 3',
     railMinutes: 28,
+    hubTier: 'major',
+    hubColor: '#0284C7',
+    elevationFt: 39,
+    runways: 2,
+    terminals: 'T1, T2',
+    longestRunwayM: 3660,
   },
   {
     icao: 'EGLL',
@@ -51,6 +71,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: -0.4543,
     expressRail: 'Heathrow Express · Platform 1',
     railMinutes: 15,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 83,
+    runways: 2,
+    terminals: 'T2, T3, T4, T5',
+    longestRunwayM: 3902,
   },
   {
     icao: 'LFPG',
@@ -62,6 +88,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 2.5479,
     expressRail: 'RER B Express',
     railMinutes: 35,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 392,
+    runways: 4,
+    terminals: 'T1, T2, T3',
+    longestRunwayM: 4215,
   },
   {
     icao: 'EDDF',
@@ -73,6 +105,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 8.5622,
     expressRail: 'S-Bahn S8 / ICE Fernbahnhof',
     railMinutes: 14,
+    hubTier: 'major',
+    hubColor: '#0284C7',
+    elevationFt: 364,
+    runways: 4,
+    terminals: 'T1, T2',
+    longestRunwayM: 4000,
   },
   {
     icao: 'EHAM',
@@ -84,6 +122,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 4.7683,
     expressRail: 'NS Intercity Direct',
     railMinutes: 17,
+    hubTier: 'major',
+    hubColor: '#0284C7',
+    elevationFt: -11,
+    runways: 6,
+    terminals: 'Main Terminal',
+    longestRunwayM: 3800,
   },
   {
     icao: 'KJFK',
@@ -95,6 +139,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: -73.7781,
     expressRail: 'AirTrain JFK → LIRR Jamaica',
     railMinutes: 36,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 13,
+    runways: 4,
+    terminals: 'T1, T4, T5, T7, T8',
+    longestRunwayM: 4423,
   },
   {
     icao: 'KSFO',
@@ -106,6 +156,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: -122.379,
     expressRail: 'BART Yellow / Red Line',
     railMinutes: 31,
+    hubTier: 'intl',
+    hubColor: '#059669',
+    elevationFt: 13,
+    runways: 4,
+    terminals: 'T1, T2, T3, Intl',
+    longestRunwayM: 3618,
   },
   {
     icao: 'OMDB',
@@ -117,6 +173,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 55.3657,
     expressRail: 'Dubai Metro Red Line',
     railMinutes: 22,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 62,
+    runways: 2,
+    terminals: 'T1, T2, T3',
+    longestRunwayM: 4447,
   },
   {
     icao: 'WSSS',
@@ -128,6 +190,12 @@ export const AIRPORTS: AirportInfo[] = [
     lon: 103.9915,
     expressRail: 'MRT East-West Branch',
     railMinutes: 27,
+    hubTier: 'mega',
+    hubColor: '#1F5BFF',
+    elevationFt: 22,
+    runways: 2,
+    terminals: 'T1, T2, T3, T4',
+    longestRunwayM: 4000,
   },
 ];
 
@@ -169,6 +237,27 @@ export const RADAR_REGIONS: RadarRegion[] = [
     center: [25.25, 55.36],
     zoom: 7,
     bounds: { lamin: 23.0, lomin: 52.0, lamax: 27.8, lomax: 58.5 },
+  },
+  {
+    id: 'tokyo',
+    label: 'Tokyo & Japan',
+    center: [35.55, 139.78],
+    zoom: 7,
+    bounds: { lamin: 33.2, lomin: 136.5, lamax: 38.0, lomax: 142.8 },
+  },
+  {
+    id: 'singapore',
+    label: 'Singapore & SE Asia',
+    center: [1.36, 103.99],
+    zoom: 7,
+    bounds: { lamin: -1.5, lomin: 100.5, lamax: 4.5, lomax: 107.0 },
+  },
+  {
+    id: 'sydney',
+    label: 'Sydney & NSW',
+    center: [-33.94, 151.18],
+    zoom: 7,
+    bounds: { lamin: -36.5, lomin: 148.0, lamax: -31.0, lomax: 154.0 },
   },
 ];
 

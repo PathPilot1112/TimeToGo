@@ -3,6 +3,9 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
+import { airportDb } from './server/airportDb.ts';
+import { enrichRouteEndpoint } from './server/routeEnricher.ts';
+import { detectSpecialLivery, SPECIAL_LIVERY_ICAOS } from './src/lib/specialLiveries.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const OPENSKY_API_BASE = 'https://opensky-network.org/api';
@@ -378,48 +381,255 @@ async function startServer() {
       }
 
       const isGlobal = !icao24 && !params.has('lamin');
-      const result = await fetchOpenSky('/states/all', params, isGlobal ? 25000 : 12000, false);
+      const hasBbox = lamin !== null && lomin !== null && lamax !== null && lomax !== null;
+      const boxMinLat = hasBbox ? clampLat(Math.min(lamin!, lamax!)) : -90;
+      const boxMaxLat = hasBbox ? clampLat(Math.max(lamin!, lamax!)) : 90;
+      const boxMinLon = hasBbox ? clampLon(Math.min(lomin!, lomax!)) : -180;
+      const boxMaxLon = hasBbox ? clampLon(Math.max(lomin!, lomax!)) : 180;
 
-      if (result.status !== 200 || !result.data) {
-        res.status(result.status >= 400 && result.status < 600 ? result.status : 502).json({
-          error: result.error ?? 'Failed to fetch live aircraft states.',
-          remaining: result.remaining,
-          retryAfter: result.retryAfter,
-          authMode: result.authMode,
+      const mapAdsbLol = (rows: Array<Record<string, unknown>>) => {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const out = [];
+        for (const a of rows) {
+          const lat = typeof a.lat === 'number' ? a.lat : null;
+          const lon = typeof a.lon === 'number' ? a.lon : null;
+          const hex = typeof a.hex === 'string' ? a.hex.trim().toLowerCase() : '';
+          if (lat === null || lon === null || !hex) continue;
+          const altRaw = a.alt_baro;
+          const onGround = altRaw === 'ground';
+          const baroAltM = typeof altRaw === 'number' ? altRaw * 0.3048 : null;
+          const geomAltM = typeof a.alt_geom === 'number' ? a.alt_geom * 0.3048 : null;
+          const gsMs = typeof a.gs === 'number' ? a.gs * 0.514444 : null;
+          const vRateMs = typeof a.baro_rate === 'number' ? a.baro_rate / 196.85 : null;
+          const callsign = typeof a.flight === 'string' ? a.flight.trim() || null : null;
+          const reg = typeof a.r === 'string' ? a.r.trim() || null : null;
+          const typeCode = typeof a.t === 'string' ? a.t.trim().toUpperCase() || null : null;
+          const seenPos = typeof a.seen_pos === 'number' ? a.seen_pos : 0;
+          out.push({
+            icao24: hex,
+            callsign,
+            origin_country: typeof a.ownOp === 'string' && a.ownOp.trim() ? a.ownOp.trim() : 'ADS-B',
+            time_position: Math.max(0, Math.round(nowSec - seenPos)),
+            last_contact: Math.max(0, Math.round(nowSec - (typeof a.seen === 'number' ? a.seen : seenPos))),
+            longitude: lon,
+            latitude: lat,
+            baro_altitude: baroAltM,
+            on_ground: onGround,
+            velocity: gsMs,
+            true_track: typeof a.track === 'number' ? a.track : null,
+            vertical_rate: vRateMs,
+            geo_altitude: geomAltM,
+            squawk: typeof a.squawk === 'string' ? a.squawk : null,
+            spi: Boolean(a.spi),
+            position_source: 0,
+            registration: reg,
+            typeCode,
+            source: 'adsb.lol' as const,
+          });
+        }
+        return out;
+      };
+
+      const fetchAdsbPoint = async (lat: number, lon: number, radiusNm: number) => {
+        const url = `https://api.adsb.lol/v2/lat/${lat.toFixed(2)}/lon/${lon.toFixed(2)}/dist/${radiusNm}`;
+        const hit = getCached(`adsb:${lat.toFixed(1)},${lon.toFixed(1)},${radiusNm}`);
+        if (hit) {
+          return hit.data as ReturnType<typeof mapAdsbLol>;
+        }
+        const r = await fetch(url, {
+          headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)' },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (!r.ok) return [];
+        const j = (await r.json()) as { ac?: Array<Record<string, unknown>> };
+        const mapped = mapAdsbLol(j.ac ?? []);
+        setCached(`adsb:${lat.toFixed(1)},${lon.toFixed(1)},${radiusNm}`, mapped, 8000, null, null);
+        return mapped;
+      };
+
+      // Query dense keyless ADSB.lol using single circle, tiled grid for wide viewports, or global hubs
+      const fetchAdsbLol = async () => {
+        try {
+          if (icao24) {
+            const r = await fetch(`https://api.adsb.lol/v2/hex/${icao24}`, {
+              headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)' },
+              signal: AbortSignal.timeout(5500),
+            });
+            if (!r.ok) return [];
+            const j = (await r.json()) as { ac?: Array<Record<string, unknown>> };
+            return mapAdsbLol(j.ac ?? []);
+          }
+
+          const points: Array<{ lat: number; lon: number; radiusNm: number }> = [];
+          if (!hasBbox) {
+            // Global aviation corridors ensure full worldwide sky density even if OpenSky returns 429
+            const globalHubs: Array<[number, number]> = [
+              [40.6, -73.8], // US Northeast
+              [33.9, -118.4], // US West
+              [41.9, -87.9], // US Midwest
+              [51.4, -0.4], // UK / Channel
+              [49.0, 10.5], // Central Europe
+              [25.2, 55.3], // Middle East
+              [28.5, 77.2], // North India
+              [13.0, 77.6], // South India
+              [1.35, 103.9], // Southeast Asia
+              [35.6, 139.7], // East Asia / Japan
+              [-23.4, -46.5], // South America
+              [-33.9, 151.1], // Australia
+            ];
+            for (const [lat, lon] of globalHubs) {
+              points.push({ lat, lon, radiusNm: 250 });
+            }
+          } else {
+            const latSpan = boxMaxLat - boxMinLat;
+            const lonSpan = boxMaxLon - boxMinLon;
+            const cols = lonSpan > 16 ? 3 : lonSpan > 7 ? 2 : 1;
+            const rows = latSpan > 14 ? 3 : latSpan > 7 ? 2 : 1;
+            if (cols === 1 && rows === 1) {
+              const midLat = clampLat((boxMinLat + boxMaxLat) / 2);
+              const midLon = clampLon((boxMinLon + boxMaxLon) / 2);
+              const spanDeg = Math.max(latSpan, lonSpan);
+              const radiusNm = Math.max(80, Math.min(250, Math.round(spanDeg * 42)));
+              points.push({ lat: midLat, lon: midLon, radiusNm });
+            } else {
+              for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                  const ptLat = clampLat(boxMinLat + ((r + 0.5) / rows) * latSpan);
+                  const ptLon = clampLon(boxMinLon + ((c + 0.5) / cols) * lonSpan);
+                  points.push({ lat: ptLat, lon: ptLon, radiusNm: 250 });
+                }
+              }
+            }
+          }
+
+          const settled = await Promise.allSettled(
+            points.map((p) => fetchAdsbPoint(p.lat, p.lon, p.radiusNm))
+          );
+          const dedup = new Map<string, ReturnType<typeof mapAdsbLol>[number]>();
+          for (const resItem of settled) {
+            if (resItem.status !== 'fulfilled') continue;
+            for (const ac of resItem.value) {
+              if (
+                hasBbox &&
+                (ac.latitude < boxMinLat - 1.5 ||
+                  ac.latitude > boxMaxLat + 1.5 ||
+                  ac.longitude < boxMinLon - 1.5 ||
+                  ac.longitude > boxMaxLon + 1.5)
+              ) {
+                continue;
+              }
+              dedup.set(ac.icao24, ac);
+            }
+          }
+          return Array.from(dedup.values());
+        } catch {
+          return [];
+        }
+      };
+
+      const [openSkyResult, adsbList] = await Promise.all([
+        fetchOpenSky('/states/all', params, isGlobal ? 25000 : 12000, false).catch(() => ({
+          status: 502,
+          data: null,
+          remaining: null,
+          retryAfter: null,
+          cached: false,
+          authMode: 'anonymous' as const,
+          error: 'OpenSky unreachable.',
+        })),
+        fetchAdsbLol(),
+      ]);
+
+      const merged = new Map<string, ReturnType<typeof normalizeStateVector> & { registration?: string | null; typeCode?: string | null; source?: 'opensky' | 'adsb.lol' }>();
+
+      if (openSkyResult.status === 200 && openSkyResult.data) {
+        const rawPayload = openSkyResult.data as { states?: unknown[][] | null };
+        const allStates = Array.isArray(rawPayload.states) ? rawPayload.states : [];
+        for (const row of allStates) {
+          const s = normalizeStateVector(row);
+          if (s.latitude !== null && s.longitude !== null && s.icao24) {
+            merged.set(s.icao24, { ...s, source: 'opensky' });
+          }
+        }
+      }
+
+      if (Array.isArray(adsbList)) {
+        for (const a of adsbList) {
+          const existing = merged.get(a.icao24);
+          if (existing) {
+            // Keep OpenSky country name if present, enrich with live ADSB.lol reg/type/fresh pos
+            merged.set(a.icao24, {
+              ...existing,
+              callsign: a.callsign || existing.callsign,
+              registration: a.registration || existing.registration,
+              typeCode: a.typeCode || existing.typeCode,
+              latitude: a.latitude,
+              longitude: a.longitude,
+              baro_altitude: a.baro_altitude ?? existing.baro_altitude,
+              on_ground: a.on_ground,
+              velocity: a.velocity ?? existing.velocity,
+              true_track: a.true_track ?? existing.true_track,
+              last_contact: Math.max(a.last_contact, existing.last_contact),
+            });
+          } else {
+            merged.set(a.icao24, a);
+          }
+        }
+      }
+
+      if (merged.size === 0 && openSkyResult.status !== 200) {
+        res.status(openSkyResult.status >= 400 && openSkyResult.status < 600 ? openSkyResult.status : 502).json({
+          error: openSkyResult.error ?? 'Failed to fetch live aircraft states.',
+          remaining: openSkyResult.remaining,
+          retryAfter: openSkyResult.retryAfter,
+          authMode: openSkyResult.authMode,
         });
         return;
       }
 
-      const rawPayload = result.data as { time?: number; states?: unknown[][] | null };
-      const allStates = Array.isArray(rawPayload.states) ? rawPayload.states : [];
-
-      const validStates = allStates
-        .map(normalizeStateVector)
-        .filter((s) => s.latitude !== null && s.longitude !== null);
-
-      // Cap global payload for responsive browser map rendering
-      const maxStates = isGlobal ? 450 : 350;
+      const validStates = Array.from(merged.values());
+      const maxStates = isGlobal ? 3500 : 4000;
       const truncated = validStates.length > maxStates;
       const states = truncated
         ? validStates
-            .sort((a, b) => Number(a.on_ground) - Number(b.on_ground) || (b.baro_altitude ?? 0) - (a.baro_altitude ?? 0))
+            .sort((a, b) => {
+              if (hasBbox) {
+                const aIn =
+                  a.latitude !== null &&
+                  a.longitude !== null &&
+                  a.latitude >= boxMinLat &&
+                  a.latitude <= boxMaxLat &&
+                  a.longitude >= boxMinLon &&
+                  a.longitude <= boxMaxLon;
+                const bIn =
+                  b.latitude !== null &&
+                  b.longitude !== null &&
+                  b.latitude >= boxMinLat &&
+                  b.latitude <= boxMaxLat &&
+                  b.longitude >= boxMinLon &&
+                  b.longitude <= boxMaxLon;
+                if (aIn !== bIn) return aIn ? -1 : 1;
+              }
+              return Number(a.on_ground) - Number(b.on_ground) || (b.baro_altitude ?? 0) - (a.baro_altitude ?? 0);
+            })
             .slice(0, maxStates)
         : validStates;
 
+      const rawTime = (openSkyResult.data as { time?: number } | null)?.time;
       res.json({
-        time: typeof rawPayload.time === 'number' ? rawPayload.time : Math.floor(Date.now() / 1000),
+        time: typeof rawTime === 'number' ? rawTime : Math.floor(Date.now() / 1000),
         total: validStates.length,
         truncated,
         states,
         meta: {
-          remaining: result.remaining,
-          retryAfter: result.retryAfter,
-          cached: result.cached,
-          authMode: result.authMode,
+          remaining: openSkyResult.remaining,
+          retryAfter: openSkyResult.retryAfter,
+          cached: openSkyResult.cached,
+          authMode: openSkyResult.authMode,
         },
       });
     } catch {
-      res.status(502).json({ error: 'Unable to reach OpenSky Network right now.' });
+      res.status(502).json({ error: 'Unable to reach live ADS-B networks right now.' });
     }
   });
 
@@ -519,9 +729,11 @@ async function startServer() {
       }
 
       const now = Math.floor(Date.now() / 1000);
-      const end = Math.floor(parseFiniteNum(req.query.end) ?? now);
-      const beginRaw = Math.floor(parseFiniteNum(req.query.begin) ?? end - 172800);
-      const begin = Math.max(end - 172800, Math.min(beginRaw, end - 60));
+      // OpenSky rejects intervals longer than ~25 hours and windows that end right now
+      const end = Math.floor(parseFiniteNum(req.query.end) ?? now - 3600);
+      const minBegin = end - 90000;
+      const beginRaw = Math.floor(parseFiniteNum(req.query.begin) ?? end - 86400);
+      const begin = Math.max(minBegin, Math.min(beginRaw, end - 60));
 
       const params = new URLSearchParams({
         icao24,
@@ -668,19 +880,975 @@ async function startServer() {
         wind_speed_unit: 'kn',
       });
 
-      const resp = await fetch(`${OPEN_METEO_URL}?${params.toString()}`, {
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!resp.ok) {
+      let data: unknown = null;
+      try {
+        const resp = await fetch(`${OPEN_METEO_URL}?${params.toString()}`, {
+          signal: AbortSignal.timeout(8000),
+        });
+        if (resp.ok) data = await resp.json();
+      } catch {
+        // Fall through to the met.no fallback below
+      }
+
+      // Fallback: met.no location forecast when Open-Meteo is slow or unavailable
+      if (!data) {
+        try {
+          const metResp = await fetch(
+            `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${cLat}&lon=${cLon}`,
+            {
+              headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)' },
+              signal: AbortSignal.timeout(8000),
+            }
+          );
+          if (metResp.ok) {
+            const met = (await metResp.json()) as {
+              properties?: {
+                timeseries?: Array<{
+                  data?: {
+                    instant?: {
+                      details?: {
+                        air_temperature?: number;
+                        relative_humidity?: number;
+                        wind_speed?: number;
+                        wind_from_direction?: number;
+                      };
+                    };
+                    next_1_hours?: { summary?: { symbol_code?: string } };
+                  };
+                }>;
+              };
+            };
+            const first = met.properties?.timeseries?.[0]?.data;
+            const details = first?.instant?.details;
+            if (details && typeof details.air_temperature === 'number') {
+              const symbol = first?.next_1_hours?.summary?.symbol_code || '';
+              const codeMap = (s: string): number => {
+                if (s.includes('thunder')) return 95;
+                if (s.includes('sleet')) return 71;
+                if (s.includes('snow')) return 71;
+                if (s.includes('drizzle')) return 51;
+                if (s.includes('rain')) return 61;
+                if (s.includes('fog')) return 45;
+                if (s.includes('cloudy')) return 3;
+                if (s.includes('partlycloudy')) return 2;
+                if (s.includes('fair')) return 1;
+                if (s.includes('clearsky')) return 0;
+                return 2;
+              };
+              data = {
+                current: {
+                  temperature_2m: details.air_temperature,
+                  relative_humidity_2m: details.relative_humidity ?? null,
+                  weather_code: codeMap(symbol),
+                  wind_speed_10m: (details.wind_speed ?? 0) * 1.94384,
+                  wind_direction_10m: details.wind_from_direction ?? 0,
+                },
+              };
+            }
+          }
+        } catch {
+          // Ignore fallback failure and report unavailable below
+        }
+      }
+
+      if (!data) {
         res.status(502).json({ error: 'Weather service unavailable.' });
         return;
       }
-      const data = await resp.json();
       setCached(cacheKey, data, 600000, null, null);
       res.json(data);
     } catch {
       res.status(502).json({ error: 'Unable to fetch weather data.' });
     }
+  });
+
+  // 8b. Keyless terrain elevation via Open-Meteo (for live user altitude fallback when browser omits GPS altitude)
+  app.get('/api/elevation', async (req: Request, res: Response) => {
+    try {
+      const lat = parseFiniteNum(req.query.lat);
+      const lon = parseFiniteNum(req.query.lon);
+      if (lat === null || lon === null) {
+        res.status(400).json({ error: 'Valid numeric lat and lon are required.' });
+        return;
+      }
+      const cLat = clampLat(lat).toFixed(3);
+      const cLon = clampLon(lon).toFixed(3);
+      const cacheKey = `elev:${cLat},${cLon}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+
+      const resp = await fetch(
+        `https://api.open-meteo.com/v1/elevation?latitude=${cLat}&longitude=${cLon}`,
+        { signal: AbortSignal.timeout(6000) }
+      );
+      if (!resp.ok) {
+        res.status(502).json({ error: 'Elevation service unavailable.' });
+        return;
+      }
+      const raw = (await resp.json()) as { elevation?: number[] };
+      const meters = Array.isArray(raw.elevation) && typeof raw.elevation[0] === 'number'
+        ? raw.elevation[0]
+        : 0;
+      const payload = { elevationM: Math.round(meters) };
+      setCached(cacheKey, payload, 3600000, null, null);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'Unable to fetch terrain elevation.' });
+    }
+  });
+
+  // 9. Aircraft registration, type, real photo & special livery lookup
+  // Uses free keyless hexdb.io + Planespotters.net + adsbdb.com + curated registration database
+  app.get('/api/aircraft/lookup', async (req: Request, res: Response) => {
+    try {
+      const icao24 = typeof req.query.icao24 === 'string' ? req.query.icao24.trim().toLowerCase() : '';
+      if (!ICAO24_RE.test(icao24)) {
+        res.status(400).json({ error: 'Invalid icao24 parameter (expected 6 hex chars).' });
+        return;
+      }
+
+      const cacheKey = `acmeta:v3:${icao24}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+
+      let registration: string | null = null;
+      let typeCode: string | null = null;
+      let model: string | null = null;
+      let owner: string | null = null;
+      let operatorIcao: string | null = null;
+      let photoUrl: string | null = null;
+      let photographer: string | null = null;
+      let photoLink: string | null = null;
+
+      const userAgent = 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)';
+
+      const [hexRes, photoRes, adsbRes] = await Promise.allSettled([
+        fetch(`https://hexdb.io/api/v1/aircraft/${icao24}`, {
+          headers: { Accept: 'application/json', 'User-Agent': userAgent },
+          signal: AbortSignal.timeout(6000),
+        }),
+        fetch(`https://api.planespotters.net/pub/photos/hex/${icao24}`, {
+          headers: { Accept: 'application/json', 'User-Agent': userAgent },
+          signal: AbortSignal.timeout(6000),
+        }),
+        fetch(`https://api.adsbdb.com/v0/aircraft/${icao24}`, {
+          headers: { Accept: 'application/json', 'User-Agent': userAgent },
+          signal: AbortSignal.timeout(6000),
+        }),
+      ]);
+
+      if (hexRes.status === 'fulfilled' && hexRes.value.ok) {
+        const h = (await hexRes.value.json()) as {
+          Registration?: string;
+          ICAOTypeCode?: string;
+          Type?: string;
+          Manufacturer?: string;
+          RegisteredOwners?: string;
+          OperatorFlagCode?: string;
+        };
+        registration = h.Registration?.trim() || null;
+        typeCode = h.ICAOTypeCode?.trim().toUpperCase() || null;
+        const mfr = h.Manufacturer?.trim() || '';
+        const tName = h.Type?.trim() || '';
+        model = mfr && tName ? `${mfr} ${tName}` : tName || mfr || typeCode;
+        owner = h.RegisteredOwners?.trim() || null;
+        operatorIcao = h.OperatorFlagCode?.trim().toUpperCase() || null;
+      }
+
+      let adsbPhoto: string | null = null;
+      if (adsbRes.status === 'fulfilled' && adsbRes.value.ok) {
+        const aJson = (await adsbRes.value.json()) as {
+          response?: {
+            aircraft?: {
+              registration?: string;
+              icao_type?: string;
+              type?: string;
+              manufacturer?: string;
+              registered_owner?: string;
+              registered_owner_operator_flag_code?: string;
+              url_photo?: string;
+              url_photo_thumbnail?: string;
+            };
+          };
+        };
+        const a = aJson.response?.aircraft;
+        if (a) {
+          registration = registration || a.registration?.trim() || null;
+          typeCode = typeCode || a.icao_type?.trim().toUpperCase() || null;
+          const mfr = a.manufacturer?.trim() || '';
+          const tName = a.type?.trim() || '';
+          model = model || (mfr && tName ? `${mfr} ${tName}` : tName || mfr || typeCode);
+          owner = owner || a.registered_owner?.trim() || null;
+          operatorIcao = operatorIcao || a.registered_owner_operator_flag_code?.trim().toUpperCase() || null;
+          adsbPhoto = a.url_photo?.trim() || a.url_photo_thumbnail?.trim() || null;
+        }
+      }
+
+      const extractPhoto = (payload: unknown) => {
+        const photos = (payload as { photos?: Array<Record<string, unknown>> })?.photos;
+        if (Array.isArray(photos) && photos.length > 0) {
+          const p = photos[0];
+          const large = p.thumbnail_large as { src?: string } | undefined;
+          const small = p.thumbnail as { src?: string } | undefined;
+          photoUrl = large?.src ?? small?.src ?? null;
+          photographer = typeof p.photographer === 'string' ? p.photographer.trim() : null;
+          photoLink = typeof p.link === 'string' ? p.link : null;
+        }
+      };
+
+      if (photoRes.status === 'fulfilled' && photoRes.value.ok) {
+        extractPhoto(await photoRes.value.json());
+      }
+
+      if (!photoUrl && registration && /^[A-Z0-9-]{2,12}$/i.test(registration)) {
+        try {
+          const regResp = await fetch(
+            `https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(registration)}`,
+            {
+              headers: { Accept: 'application/json', 'User-Agent': userAgent },
+              signal: AbortSignal.timeout(5000),
+            }
+          );
+          if (regResp.ok) extractPhoto(await regResp.json());
+        } catch {
+          // Ignore optional fallback error
+        }
+      }
+
+      // If Planespotters returned no photo, use higher-res adsbdb airport-data photo
+      if (!photoUrl && adsbPhoto) {
+        photoUrl = adsbPhoto;
+        photographer = 'airport-data.com';
+      }
+
+      if (!registration && SPECIAL_LIVERY_ICAOS[icao24]) {
+        registration = SPECIAL_LIVERY_ICAOS[icao24].registration;
+      }
+
+      const specialLivery = detectSpecialLivery({ icao24, photoLink, owner, model, registration });
+
+      const result = {
+        icao24,
+        registration,
+        typeCode,
+        model,
+        owner,
+        operatorIcao,
+        photoUrl,
+        photoUrlAlt: adsbPhoto && adsbPhoto !== photoUrl ? adsbPhoto : null,
+        photographer,
+        photoLink,
+        specialLivery,
+      };
+      setCached(cacheKey, result, 3600000, null, null);
+      res.json(result);
+    } catch {
+      res.status(502).json({ error: 'Aircraft metadata lookup unavailable.' });
+    }
+  });
+
+  // 10. Live Flight Route & Airline lookup (free keyless adsbdb.com + hexdb.io fallback)
+  app.get('/api/aircraft/route', async (req: Request, res: Response) => {
+    try {
+      const callsign = typeof req.query.callsign === 'string'
+        ? req.query.callsign.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : '';
+      if (!callsign || callsign.length < 3 || callsign.length > 10) {
+        res.status(400).json({ error: 'Invalid callsign parameter.' });
+        return;
+      }
+
+      const cacheKey = `route:${callsign}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+
+      const userAgent = 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)';
+
+      try {
+        const resp = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`, {
+          headers: { Accept: 'application/json', 'User-Agent': userAgent },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (resp.ok) {
+          const json = (await resp.json()) as {
+            response?: {
+              flightroute?: {
+                callsign?: string;
+                callsign_iata?: string;
+                airline?: {
+                  name?: string;
+                  icao?: string;
+                  iata?: string;
+                  country?: string;
+                  callsign?: string;
+                };
+                origin?: {
+                  iata_code?: string;
+                  icao_code?: string;
+                  name?: string;
+                  municipality?: string;
+                  country_name?: string;
+                  latitude?: number;
+                  longitude?: number;
+                };
+                destination?: {
+                  iata_code?: string;
+                  icao_code?: string;
+                  name?: string;
+                  municipality?: string;
+                  country_name?: string;
+                  latitude?: number;
+                  longitude?: number;
+                };
+              };
+            };
+          };
+          const fr = json.response?.flightroute;
+          if (fr && (fr.origin || fr.destination)) {
+            const [origEnriched, destEnriched] = await Promise.all([
+              enrichRouteEndpoint({
+                iata: fr.origin?.iata_code,
+                icao: fr.origin?.icao_code,
+                name: fr.origin?.name,
+                city: fr.origin?.municipality,
+                country: fr.origin?.country_name,
+                lat: fr.origin?.latitude,
+                lon: fr.origin?.longitude,
+              }),
+              enrichRouteEndpoint({
+                iata: fr.destination?.iata_code,
+                icao: fr.destination?.icao_code,
+                name: fr.destination?.name,
+                city: fr.destination?.municipality,
+                country: fr.destination?.country_name,
+                lat: fr.destination?.latitude,
+                lon: fr.destination?.longitude,
+              }),
+            ]);
+
+            const payload = {
+              callsign,
+              callsignIata: fr.callsign_iata ?? null,
+              airline: fr.airline
+                ? {
+                    name: fr.airline.name ?? null,
+                    icao: fr.airline.icao ?? null,
+                    iata: fr.airline.iata ?? null,
+                    country: fr.airline.country ?? null,
+                    radioCallsign: fr.airline.callsign ?? null,
+                  }
+                : null,
+              origin: {
+                iata: origEnriched.iata,
+                icao: origEnriched.icao,
+                name: origEnriched.name,
+                city: origEnriched.municipality,
+                country: origEnriched.country_name,
+                lat: origEnriched.latitude,
+                lon: origEnriched.longitude,
+              },
+              destination: {
+                iata: destEnriched.iata,
+                icao: destEnriched.icao,
+                name: destEnriched.name,
+                city: destEnriched.municipality,
+                country: destEnriched.country_name,
+                lat: destEnriched.latitude,
+                lon: destEnriched.longitude,
+              },
+            };
+            setCached(cacheKey, payload, 1800000, null, null);
+            res.json(payload);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to hexdb route fallback
+      }
+
+      const hexRoute = await fetch(`https://hexdb.io/api/v1/route/icao/${encodeURIComponent(callsign)}`, {
+        headers: { Accept: 'application/json', 'User-Agent': userAgent },
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+
+      if (hexRoute && hexRoute.ok) {
+        const h = (await hexRoute.json()) as { route?: string };
+        const parts = h.route?.split('-') ?? [];
+        if (parts.length === 2) {
+          const payload = {
+            callsign,
+            callsignIata: null,
+            airline: null,
+            origin: { iata: null, icao: parts[0], name: parts[0], city: null, country: null, lat: null, lon: null },
+            destination: { iata: null, icao: parts[1], name: parts[1], city: null, country: null, lat: null, lon: null },
+          };
+          setCached(cacheKey, payload, 1800000, null, null);
+          res.json(payload);
+          return;
+        }
+      }
+
+      const empty = { callsign, callsignIata: null, airline: null, origin: null, destination: null };
+      setCached(cacheKey, empty, 600000, null, null);
+      res.json(empty);
+    } catch {
+      res.status(502).json({ error: 'Flight route lookup unavailable.' });
+    }
+  });
+
+  // 11. Global Airports (OurAirports 9,000+ commercial airports + runways + Wikipedia descriptions)
+  app.get('/api/airports/search', async (req: Request, res: Response) => {
+    try {
+      await airportDb.ensureLoaded();
+      const q = typeof req.query.q === 'string' ? req.query.q : '';
+      const limit = Math.min(40, Math.max(5, Number(req.query.limit) || 25));
+      res.json({
+        total: airportDb.count,
+        airports: airportDb.search(q, limit),
+      });
+    } catch {
+      res.status(502).json({ error: 'Global airport directory is loading. Please retry.' });
+    }
+  });
+
+  app.get('/api/airports', async (req: Request, res: Response) => {
+    try {
+      await airportDb.ensureLoaded();
+      const lamin = parseFiniteNum(req.query.lamin) ?? -60;
+      const lomin = parseFiniteNum(req.query.lomin) ?? -180;
+      const lamax = parseFiniteNum(req.query.lamax) ?? 75;
+      const lomax = parseFiniteNum(req.query.lomax) ?? 180;
+      const zoom = parseFiniteNum(req.query.zoom) ?? 5;
+      const limit = Math.min(400, Math.max(20, Number(req.query.limit) || 220));
+      res.json({
+        total: airportDb.count,
+        airports: airportDb.queryBounds({ lamin, lomin, lamax, lomax, zoom, limit }),
+      });
+    } catch {
+      res.status(502).json({ error: 'Global airport directory is unavailable right now.' });
+    }
+  });
+
+  // 11b. Ground Gate / Stand / Terminal Lookup via OpenStreetMap Overpass (cached 24h per airport)
+  // Registered before /api/airports/:code so Express matches the static route first.
+  interface OsmAerowayPoint {
+    kind: 'gate' | 'stand' | 'terminal';
+    ref: string;
+    lat: number;
+    lon: number;
+  }
+
+  app.get('/api/airports/ground-spot', async (req: Request, res: Response) => {
+    try {
+      const lat = parseFiniteNum(req.query.lat);
+      const lon = parseFiniteNum(req.query.lon);
+      if (lat === null || lon === null) {
+        res.status(400).json({ error: 'Valid lat and lon parameters required.' });
+        return;
+      }
+      await airportDb.ensureLoaded();
+      const nearest = airportDb.findNearest(lat, lon, 16);
+      if (!nearest) {
+        res.json({ airport: null, distanceKm: null, gate: null, stand: null, terminal: null, source: 'none' });
+        return;
+      }
+
+      const apt = nearest.airport;
+      const cacheKey = `osm_gates:${apt.icao}`;
+      let points: OsmAerowayPoint[] | null = null;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        points = hit.data as OsmAerowayPoint[];
+      } else {
+        const d = 0.032; // ~3.5 km radius around airport center
+        const s = (apt.lat - d).toFixed(4);
+        const w = (apt.lon - d * 1.35).toFixed(4);
+        const n = (apt.lat + d).toFixed(4);
+        const e = (apt.lon + d * 1.35).toFixed(4);
+        const q = `[out:json][timeout:14];(node["aeroway"="gate"](${s},${w},${n},${e});node["aeroway"="parking_position"](${s},${w},${n},${e});way["aeroway"="terminal"](${s},${w},${n},${e});node["aeroway"="terminal"](${s},${w},${n},${e}););out center 350;`;
+        try {
+          const resp = await fetch('https://overpass-api.de/api/interpreter', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+            },
+            body: `data=${encodeURIComponent(q)}`,
+            signal: AbortSignal.timeout(14000),
+          });
+          if (resp.ok) {
+            const json = (await resp.json()) as {
+              elements?: Array<{
+                lat?: number;
+                lon?: number;
+                center?: { lat: number; lon: number };
+                tags?: Record<string, string>;
+              }>;
+            };
+            const out: OsmAerowayPoint[] = [];
+            for (const el of json.elements ?? []) {
+              const pLat = typeof el.lat === 'number' ? el.lat : el.center?.lat;
+              const pLon = typeof el.lon === 'number' ? el.lon : el.center?.lon;
+              const tags = el.tags ?? {};
+              if (typeof pLat !== 'number' || typeof pLon !== 'number') continue;
+              const aeroway = tags.aeroway;
+              const label = (tags.ref || tags.name || '').trim();
+              if (!label) continue;
+              if (aeroway === 'gate') out.push({ kind: 'gate', ref: label, lat: pLat, lon: pLon });
+              else if (aeroway === 'parking_position') out.push({ kind: 'stand', ref: label, lat: pLat, lon: pLon });
+              else if (aeroway === 'terminal') out.push({ kind: 'terminal', ref: label, lat: pLat, lon: pLon });
+            }
+            points = out;
+            setCached(cacheKey, out, 24 * 3600 * 1000, null, null);
+          }
+        } catch {
+          points = null;
+        }
+      }
+
+      const distMeters = (aLat: number, aLon: number, bLat: number, bLon: number) => {
+        const toR = (x: number) => (x * Math.PI) / 180;
+        const dLat = toR(bLat - aLat);
+        const dLon = toR(bLon - aLon);
+        const h =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toR(aLat)) * Math.cos(toR(bLat)) * Math.sin(dLon / 2) ** 2;
+        return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+      };
+
+      let bestGate: { ref: string; distanceM: number } | null = null;
+      let bestStand: { ref: string; distanceM: number } | null = null;
+      let bestTerminal: { ref: string; distanceM: number } | null = null;
+
+      if (points && nearest.distanceKm < 6.5) {
+        for (const p of points) {
+          const dm = Math.round(distMeters(lat, lon, p.lat, p.lon));
+          if (p.kind === 'gate' && dm <= 260 && (!bestGate || dm < bestGate.distanceM)) {
+            bestGate = { ref: p.ref, distanceM: dm };
+          } else if (p.kind === 'stand' && dm <= 220 && (!bestStand || dm < bestStand.distanceM)) {
+            bestStand = { ref: p.ref, distanceM: dm };
+          } else if (p.kind === 'terminal' && dm <= 650 && (!bestTerminal || dm < bestTerminal.distanceM)) {
+            bestTerminal = { ref: p.ref, distanceM: dm };
+          }
+        }
+      }
+
+      res.json({
+        airport: {
+          icao: apt.icao,
+          iata: apt.iata,
+          name: apt.name,
+          city: apt.city,
+          countryName: apt.countryName,
+        },
+        distanceKm: Number(nearest.distanceKm.toFixed(2)),
+        gate: bestGate,
+        stand: bestStand,
+        terminal: bestTerminal,
+        source: points ? 'openstreetmap' : 'airport-only',
+      });
+    } catch {
+      res.status(502).json({ error: 'Ground position lookup failed.' });
+    }
+  });
+
+  app.get('/api/airports/:code', async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{3,5}$/.test(code)) {
+        res.status(400).json({ error: 'Invalid airport code.' });
+        return;
+      }
+      const detail = await airportDb.getDetail(code);
+      if (!detail) {
+        res.status(404).json({ error: `Airport ${code} not found.` });
+        return;
+      }
+      res.json(detail);
+    } catch {
+      res.status(502).json({ error: 'Unable to load airport profile.' });
+    }
+  });
+
+  // 12. Reverse geocoding for detected GPS user location (keyless OSM Nominatim + Photon fallback)
+  app.get('/api/reverse-geocode', async (req: Request, res: Response) => {
+    try {
+      const lat = parseFiniteNum(req.query.lat);
+      const lon = parseFiniteNum(req.query.lon);
+      if (lat === null || lon === null) {
+        res.status(400).json({ error: 'Numeric lat and lon required.' });
+        return;
+      }
+      const cLat = clampLat(lat).toFixed(2);
+      const cLon = clampLon(lon).toFixed(2);
+      const cacheKey = `revgeo:${cLat},${cLon}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+
+      let city: string | null = null;
+      let country: string | null = null;
+
+      try {
+        const resp = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${cLat}&lon=${cLon}&format=json&zoom=10`,
+          {
+            headers: {
+              Accept: 'application/json',
+              'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+            },
+            signal: AbortSignal.timeout(5000),
+          }
+        );
+        if (resp.ok) {
+          const json = (await resp.json()) as {
+            address?: {
+              city?: string;
+              town?: string;
+              village?: string;
+              county?: string;
+              state?: string;
+              country?: string;
+            };
+          };
+          const addr = json.address ?? {};
+          city = addr.city || addr.town || addr.village || addr.county || addr.state || null;
+          country = addr.country || null;
+        }
+      } catch {
+        // Fall through to Photon
+      }
+
+      if (!city && !country) {
+        try {
+          const pResp = await fetch(
+            `https://photon.komoot.io/reverse?lat=${cLat}&lon=${cLon}`,
+            {
+              headers: {
+                Accept: 'application/json',
+                'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+              },
+              signal: AbortSignal.timeout(5000),
+            }
+          );
+          if (pResp.ok) {
+            const pJson = (await pResp.json()) as {
+              features?: Array<{
+                properties?: {
+                  city?: string;
+                  town?: string;
+                  county?: string;
+                  state?: string;
+                  country?: string;
+                  name?: string;
+                };
+              }>;
+            };
+            const props = pJson.features?.[0]?.properties;
+            if (props) {
+              city = props.city || props.town || props.county || props.state || props.name || null;
+              country = props.country || null;
+            }
+          }
+        } catch {
+          // Ignore and use formatted coordinates
+        }
+      }
+
+      const label = [city, country].filter(Boolean).join(', ') || `${cLat}°, ${cLon}°`;
+      const payload = { lat: Number(cLat), lon: Number(cLon), city, country, label };
+      setCached(cacheKey, payload, 24 * 3600 * 1000, null, null);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'Reverse geocoding failed.' });
+    }
+  });
+
+  // 12b. Keyless IP-based approximate geolocation fallback (used when browser iframe blocks GPS)
+  app.get('/api/geolocate-ip', async (req: Request, res: Response) => {
+    try {
+      const fwdRaw = typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0].trim()
+        : '';
+      const isPrivateOrLocal =
+        !fwdRaw ||
+        fwdRaw === '::1' ||
+        fwdRaw.startsWith('127.') ||
+        fwdRaw.startsWith('10.') ||
+        fwdRaw.startsWith('192.168.') ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(fwdRaw);
+      const targetIp = isPrivateOrLocal ? '' : encodeURIComponent(fwdRaw);
+
+      const cacheKey = `ipgeo:${targetIp || 'self'}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+
+      let lat: number | null = null;
+      let lon: number | null = null;
+      let city: string | null = null;
+      let country: string | null = null;
+
+      try {
+        const resp = await fetch(`https://ipwho.is/${targetIp}`, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(5500),
+        });
+        if (resp.ok) {
+          const j = (await resp.json()) as {
+            success?: boolean;
+            latitude?: number;
+            longitude?: number;
+            city?: string;
+            country?: string;
+          };
+          if (j.success !== false && typeof j.latitude === 'number' && typeof j.longitude === 'number') {
+            lat = j.latitude;
+            lon = j.longitude;
+            city = j.city?.trim() || null;
+            country = j.country?.trim() || null;
+          }
+        }
+      } catch {
+        // Fall through to freeipapi backup
+      }
+
+      if (lat === null || lon === null) {
+        try {
+          const backupUrl = targetIp
+            ? `https://freeipapi.com/api/json/${targetIp}`
+            : 'https://freeipapi.com/api/json';
+          const bResp = await fetch(backupUrl, {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(5500),
+          });
+          if (bResp.ok) {
+            const b = (await bResp.json()) as {
+              latitude?: number;
+              longitude?: number;
+              cityName?: string;
+              countryName?: string;
+            };
+            if (typeof b.latitude === 'number' && typeof b.longitude === 'number') {
+              lat = b.latitude;
+              lon = b.longitude;
+              city = b.cityName?.trim() || null;
+              country = b.countryName?.trim() || null;
+            }
+          }
+        } catch {
+          // Handled below
+        }
+      }
+
+      if (lat === null || lon === null) {
+        res.status(502).json({ error: 'Unable to determine approximate location right now.' });
+        return;
+      }
+
+      const cityCountry = [city, country].filter(Boolean).join(', ');
+      const payload = {
+        lat,
+        lon,
+        city,
+        country,
+        label: cityCountry ? `Approx. ${cityCountry}` : `Approx. ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+        approximate: true,
+      };
+      setCached(cacheKey, payload, 15 * 60 * 1000, null, null);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'IP geolocation failed.' });
+    }
+  });
+
+  // 13. Wikipedia / Wikimedia Commons photographs (for trains, locomotives, stations, metros, aircraft models)
+  app.get('/api/media/wikimedia', async (req: Request, res: Response) => {
+    try {
+      const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+      if (q.length < 2) {
+        res.status(400).json({ error: 'Search query required.' });
+        return;
+      }
+      const cacheKey = `wikiimg:${q.toLowerCase()}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+      const uaHeaders = {
+        Accept: 'application/json',
+        'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+      };
+      let chosen: { url: string; title: string; credit: string | null; license: string | null; pageUrl: string | null } | null = null;
+
+      // Primary: Wikipedia pageimages (fast, avoids Commons cirrussearch busy errors)
+      try {
+        const wpUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages&pithumbsize=720&format=json`;
+        const wpResp = await fetch(wpUrl, { headers: uaHeaders, signal: AbortSignal.timeout(6000) });
+        if (wpResp.ok) {
+          const wpJson = (await wpResp.json()) as {
+            query?: {
+              pages?: Record<string, {
+                title?: string;
+                index?: number;
+                thumbnail?: { source?: string };
+              }>;
+            };
+          };
+          const wpPages = Object.values(wpJson.query?.pages ?? {}).sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+          for (const p of wpPages) {
+            const src = p.thumbnail?.source;
+            if (!src || /\.(svg|pdf|tif|tiff|png)(\?|$)/i.test(src)) continue;
+            chosen = {
+              url: src,
+              title: p.title ?? q,
+              credit: 'Wikimedia Commons',
+              license: 'CC / Wiki',
+              pageUrl: p.title ? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` : null,
+            };
+            break;
+          }
+        }
+      } catch {
+        // Fall through to Commons
+      }
+
+      // Secondary: Wikimedia Commons direct search
+      if (!chosen) {
+        const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=720&format=json`;
+        const resp = await fetch(url, { headers: uaHeaders, signal: AbortSignal.timeout(6000) });
+        if (resp.ok) {
+          const json = (await resp.json()) as {
+            query?: {
+              pages?: Record<string, {
+                title?: string;
+                imageinfo?: Array<{
+                  thumburl?: string;
+                  url?: string;
+                  descriptionurl?: string;
+                  extmetadata?: {
+                    Artist?: { value?: string };
+                    LicenseShortName?: { value?: string };
+                  };
+                }>;
+              }>;
+            };
+          };
+          const pages = Object.values(json.query?.pages ?? {});
+          for (const p of pages) {
+            const info = p.imageinfo?.[0];
+            const src = info?.thumburl || info?.url;
+            if (!src || /\.(svg|pdf|tif|tiff|ogg|webm|png)$/i.test(src.split('?')[0])) continue;
+            const artistRaw = info?.extmetadata?.Artist?.value ?? '';
+            const artist = artistRaw.replace(/<[^>]+>/g, '').trim().slice(0, 60) || null;
+            chosen = {
+              url: src,
+              title: (p.title ?? '').replace(/^File:/, ''),
+              credit: artist,
+              license: info?.extmetadata?.LicenseShortName?.value ?? null,
+              pageUrl: info?.descriptionurl ?? null,
+            };
+            break;
+          }
+        }
+      }
+
+      const payload = chosen ?? { url: null, title: null, credit: null, license: null, pageUrl: null };
+      setCached(cacheKey, payload, chosen ? 24 * 3600 * 1000 : 2 * 60 * 1000, null, null);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'Media lookup failed.' });
+    }
+  });
+
+  // 14. OpenStreetMap Overpass railway & metro stations for Indian cities (cached 24h)
+  const OSM_CITY_BBOX: Record<string, [number, number, number, number]> = {
+    delhi: [28.40, 76.84, 28.88, 77.35],
+    mumbai: [18.88, 72.76, 19.30, 73.06],
+    bengaluru: [12.82, 77.45, 13.12, 77.78],
+    hyderabad: [17.28, 78.32, 17.56, 78.64],
+    chennai: [12.88, 80.10, 13.20, 80.33],
+    kochi: [9.88, 76.22, 10.14, 76.42],
+    pune: [18.42, 73.74, 18.66, 73.98],
+    jaipur: [26.78, 75.68, 27.02, 75.94],
+    ahmedabad: [22.92, 72.46, 23.14, 72.68],
+  };
+
+  app.get('/api/osm/stations', async (req: Request, res: Response) => {
+    try {
+      const city = String(req.query.city || 'delhi').trim().toLowerCase();
+      const bbox = OSM_CITY_BBOX[city];
+      if (!bbox) {
+        res.status(400).json({ error: 'Unsupported city.' });
+        return;
+      }
+      const cacheKey = `osmst:${city}`;
+      const hit = getCached(cacheKey);
+      if (hit) {
+        res.json(hit.data);
+        return;
+      }
+      const [s, w, n, e] = bbox;
+      const query = `[out:json][timeout:18];(node["railway"="station"](${s},${w},${n},${e});node["station"="subway"](${s},${w},${n},${e}););out body 180;`;
+      const resp = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+        },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(18000),
+      });
+      if (!resp.ok) {
+        res.status(502).json({ error: 'OpenStreetMap Overpass unavailable.' });
+        return;
+      }
+      const json = (await resp.json()) as {
+        elements?: Array<{
+          id: number;
+          lat: number;
+          lon: number;
+          tags?: Record<string, string>;
+        }>;
+      };
+      const stations = (json.elements ?? [])
+        .filter((el) => el.tags?.name && Number.isFinite(el.lat) && Number.isFinite(el.lon))
+        .map((el) => ({
+          id: String(el.id),
+          name: el.tags!.name,
+          lat: el.lat,
+          lon: el.lon,
+          kind: el.tags?.station === 'subway' || el.tags?.subway === 'yes' ? 'metro' : 'rail',
+          operator: el.tags?.operator || el.tags?.network || null,
+        }))
+        .slice(0, 140);
+
+      const payload = { city, stations };
+      setCached(cacheKey, payload, 24 * 3600 * 1000, null, null);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'Unable to fetch OpenStreetMap stations.' });
+    }
+  });
+
+
+  // Preload global airport database in the background so first request is instant
+  airportDb.ensureLoaded().catch((err) => {
+    console.warn('Airport DB background preload failed:', err instanceof Error ? err.message : err);
   });
 
   if (process.env.NODE_ENV !== 'production') {

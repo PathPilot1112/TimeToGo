@@ -1,0 +1,23 @@
+{
+  "name": "TimeToGo — Live Flight & Rail Radar",
+  "short_name": "TimeToGo",
+  "description": "Live ADS-B flight radar, global airport directory, Indian Railways & metro tracker, boarding pass wallet, and aircraft/train encyclopedia.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1F4D",
+  "theme_color": "#0B1F4D",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
