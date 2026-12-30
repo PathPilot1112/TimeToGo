@@ -51,6 +51,7 @@ class RadarScreen extends StatefulWidget {
   final VoidCallback onLocateMe;
   final VoidCallback onRefresh;
   final VoidCallback onOpenDex;
+  final void Function(AircraftState state, List<TrackWaypoint> track)? onSaveOffline;
   final ValueChanged<AircraftState> onMergeAircraft;
 
   const RadarScreen({
@@ -86,6 +87,7 @@ class RadarScreen extends StatefulWidget {
     required this.onLocateMe,
     required this.onRefresh,
     required this.onOpenDex,
+    this.onSaveOffline,
     required this.onMergeAircraft,
   });
 
@@ -1811,14 +1813,43 @@ class _RadarScreenState extends State<RadarScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: TimeToGoColors.royalBlue,
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: widget.onOpenDex,
-                icon: const Icon(Icons.menu_book_outlined, size: 16),
-                label: const Text('Open in Plane & Train Dex'),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: TimeToGoColors.royalBlue,
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: widget.onOpenDex,
+                      icon: const Icon(Icons.menu_book_outlined, size: 16),
+                      label: const Text('Open in Dex'),
+                    ),
+                  ),
+                  if (widget.onSaveOffline != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: TimeToGoColors.deepNavy,
+                          side: const BorderSide(color: TimeToGoColors.outline),
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: () {
+                          widget.onSaveOffline!(ac, List<TrackWaypoint>.from(_track));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Saved ${ac.displayName} for offline viewing'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.cloud_download_outlined, size: 16),
+                        label: const Text('Save Offline'),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 14),
               const Text('Observed Trajectory', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),

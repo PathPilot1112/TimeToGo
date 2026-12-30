@@ -1,0 +1,405 @@
+import 'package:flutter/material.dart';
+
+class Runway3D {
+  final String ident;
+  final double headingDeg;
+  final double lengthM;
+  final double xM;
+  final double zM;
+
+  const Runway3D({
+    required this.ident,
+    required this.headingDeg,
+    required this.lengthM,
+    required this.xM,
+    required this.zM,
+  });
+}
+
+class AircraftSpec3D {
+  final String typeCode;
+  final double lengthM;
+  final double wingspanM;
+  final double fuselageWidthM;
+  final double tailHeightM;
+  final int engineCount;
+  final String engineType; // 'turbofan', 'turboprop', 'piston', 'fighter', 'rotor'
+  final String engineMount; // 'underwing', 'rear', 'trijet', 'nose', 'rotor'
+  final String tailType; // 'conventional', 't-tail', 'twin-fin'
+  final bool doubleDeck;
+
+  const AircraftSpec3D({
+    required this.typeCode,
+    required this.lengthM,
+    required this.wingspanM,
+    required this.fuselageWidthM,
+    required this.tailHeightM,
+    required this.engineCount,
+    this.engineType = 'turbofan',
+    this.engineMount = 'underwing',
+    this.tailType = 'conventional',
+    this.doubleDeck = false,
+  });
+}
+
+AircraftSpec3D resolveAircraftSpec3D(String? typeCode, {double? altM}) {
+  final code = (typeCode ?? '').trim().toUpperCase();
+  const table = <String, AircraftSpec3D>{
+    'A388': AircraftSpec3D(typeCode: 'A388', lengthM: 72.7, wingspanM: 79.8, fuselageWidthM: 7.1, tailHeightM: 24.1, engineCount: 4, doubleDeck: true),
+    'B748': AircraftSpec3D(typeCode: 'B748', lengthM: 76.3, wingspanM: 68.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, doubleDeck: true),
+    'B744': AircraftSpec3D(typeCode: 'B744', lengthM: 70.7, wingspanM: 64.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, doubleDeck: true),
+    'A346': AircraftSpec3D(typeCode: 'A346', lengthM: 75.4, wingspanM: 63.5, fuselageWidthM: 5.6, tailHeightM: 17.9, engineCount: 4),
+    'A343': AircraftSpec3D(typeCode: 'A343', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.9, engineCount: 4),
+    'B77W': AircraftSpec3D(typeCode: 'B77W', lengthM: 73.9, wingspanM: 64.8, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2),
+    'B772': AircraftSpec3D(typeCode: 'B772', lengthM: 63.7, wingspanM: 60.9, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2),
+    'A35K': AircraftSpec3D(typeCode: 'A35K', lengthM: 73.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2),
+    'A359': AircraftSpec3D(typeCode: 'A359', lengthM: 66.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2),
+    'B78X': AircraftSpec3D(typeCode: 'B78X', lengthM: 68.3, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2),
+    'B789': AircraftSpec3D(typeCode: 'B789', lengthM: 62.8, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2),
+    'B788': AircraftSpec3D(typeCode: 'B788', lengthM: 56.7, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 16.9, engineCount: 2),
+    'A339': AircraftSpec3D(typeCode: 'A339', lengthM: 63.7, wingspanM: 64.0, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2),
+    'A333': AircraftSpec3D(typeCode: 'A333', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2),
+    'B763': AircraftSpec3D(typeCode: 'B763', lengthM: 54.9, wingspanM: 47.6, fuselageWidthM: 5.0, tailHeightM: 15.8, engineCount: 2),
+    'MD11': AircraftSpec3D(typeCode: 'MD11', lengthM: 61.2, wingspanM: 51.7, fuselageWidthM: 6.0, tailHeightM: 17.6, engineCount: 3, engineMount: 'trijet'),
+    'B752': AircraftSpec3D(typeCode: 'B752', lengthM: 47.3, wingspanM: 38.1, fuselageWidthM: 3.8, tailHeightM: 13.6, engineCount: 2),
+    'A21N': AircraftSpec3D(typeCode: 'A21N', lengthM: 44.5, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
+    'A321': AircraftSpec3D(typeCode: 'A321', lengthM: 44.5, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
+    'A20N': AircraftSpec3D(typeCode: 'A20N', lengthM: 37.6, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
+    'A320': AircraftSpec3D(typeCode: 'A320', lengthM: 37.6, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
+    'B39M': AircraftSpec3D(typeCode: 'B39M', lengthM: 42.2, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2),
+    'B38M': AircraftSpec3D(typeCode: 'B38M', lengthM: 39.5, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2),
+    'B738': AircraftSpec3D(typeCode: 'B738', lengthM: 39.5, wingspanM: 35.8, fuselageWidthM: 3.8, tailHeightM: 12.5, engineCount: 2),
+    'CRJ9': AircraftSpec3D(typeCode: 'CRJ9', lengthM: 36.2, wingspanM: 24.8, fuselageWidthM: 2.7, tailHeightM: 7.5, engineCount: 2, engineMount: 'rear', tailType: 't-tail'),
+    'E190': AircraftSpec3D(typeCode: 'E190', lengthM: 36.2, wingspanM: 28.7, fuselageWidthM: 3.0, tailHeightM: 10.6, engineCount: 2),
+    'AT76': AircraftSpec3D(typeCode: 'AT76', lengthM: 27.2, wingspanM: 27.1, fuselageWidthM: 2.8, tailHeightM: 7.7, engineCount: 2, engineType: 'turboprop', tailType: 't-tail'),
+    'DH8D': AircraftSpec3D(typeCode: 'DH8D', lengthM: 32.8, wingspanM: 28.4, fuselageWidthM: 2.7, tailHeightM: 8.3, engineCount: 2, engineType: 'turboprop', tailType: 't-tail'),
+    'C172': AircraftSpec3D(typeCode: 'C172', lengthM: 8.3, wingspanM: 11.0, fuselageWidthM: 1.3, tailHeightM: 2.7, engineCount: 1, engineType: 'piston', engineMount: 'nose'),
+    'F18': AircraftSpec3D(typeCode: 'F18', lengthM: 18.3, wingspanM: 13.6, fuselageWidthM: 2.3, tailHeightM: 4.9, engineCount: 2, engineType: 'fighter', engineMount: 'rear', tailType: 'twin-fin'),
+    'H145': AircraftSpec3D(typeCode: 'H145', lengthM: 13.6, wingspanM: 11.0, fuselageWidthM: 1.9, tailHeightM: 3.9, engineCount: 2, engineType: 'rotor', engineMount: 'rotor'),
+  };
+  if (table.containsKey(code)) return table[code]!;
+  if (code.startsWith('A38')) return table['A388']!;
+  if (code.startsWith('B74')) return table['B744']!;
+  if (code.startsWith('B77')) return table['B77W']!;
+  if (code.startsWith('A35')) return table['A359']!;
+  if (code.startsWith('B78')) return table['B789']!;
+  if (code.startsWith('A34')) return table['A343']!;
+  if (code.startsWith('A33')) return table['A333']!;
+  if (code.startsWith('B76')) return table['B763']!;
+  if (code.startsWith('B75')) return table['B752']!;
+  if (code.startsWith('CRJ')) return table['CRJ9']!;
+  if (code.startsWith('AT7') || code.startsWith('AT4')) return table['AT76']!;
+  if (code.startsWith('DH8')) return table['DH8D']!;
+  if (code.startsWith('B73') || code.startsWith('B38') || code.startsWith('B39')) return table['B738']!;
+  if (code.startsWith('A21') || code.startsWith('A321')) return table['A21N']!;
+  if ((altM ?? 0) > 9500) return table['B789']!;
+  return table['A320']!;
+}
+
+class HubLiverySpec {
+  final String code;
+  final String label;
+  final String typeCode;
+  final Color fuselage;
+  final Color stripe;
+  final Color tail;
+
+  const HubLiverySpec({
+    required this.code,
+    required this.label,
+    required this.typeCode,
+    required this.fuselage,
+    required this.stripe,
+    required this.tail,
+  });
+
+  AircraftSpec3D get spec => resolveAircraftSpec3D(typeCode);
+}
+
+class TopAirport3D {
+  final int rank;
+  final String icao;
+  final String iata;
+  final String name;
+  final String city;
+  final String country;
+  final double lat;
+  final double lon;
+  final double passengersM;
+  final String runwaysLabel;
+  final String landmarkTag;
+  final List<Runway3D> runways;
+  final List<HubLiverySpec> parkedFleet;
+
+  const TopAirport3D({
+    required this.rank,
+    required this.icao,
+    required this.iata,
+    required this.name,
+    required this.city,
+    required this.country,
+    required this.lat,
+    required this.lon,
+    required this.passengersM,
+    required this.runwaysLabel,
+    required this.landmarkTag,
+    required this.runways,
+    required this.parkedFleet,
+  });
+}
+
+const List<TopAirport3D> kTopAirports3D = [
+  TopAirport3D(
+    rank: 1,
+    icao: 'KATL',
+    iata: 'ATL',
+    name: 'Hartsfield-Jackson Atlanta International',
+    city: 'Atlanta',
+    country: 'United States',
+    lat: 33.6407,
+    lon: -84.4277,
+    passengersM: 108.1,
+    runwaysLabel: '5 parallel E-W + 2 diagonal',
+    landmarkTag: 'Parallel Concourse Spine',
+    runways: [
+      Runway3D(ident: '08R/26L', headingDeg: 88, lengthM: 3048, xM: 0, zM: -1500),
+      Runway3D(ident: '09L/27R', headingDeg: 90, lengthM: 3776, xM: 0, zM: -750),
+      Runway3D(ident: '09R/27L', headingDeg: 90, lengthM: 2743, xM: 0, zM: 0),
+      Runway3D(ident: '10/28', headingDeg: 92, lengthM: 2743, xM: 0, zM: 750),
+      Runway3D(ident: '08L/26R', headingDeg: 86, lengthM: 2743, xM: 0, zM: 1500),
+      Runway3D(ident: '10/28 D', headingDeg: 120, lengthM: 2350, xM: 1600, zM: 900),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'DAL', label: 'Delta A350-900', typeCode: 'A359', fuselage: Color(0xFFF8FAFC), stripe: Color(0xFF0B2D6E), tail: Color(0xFFE01933)),
+      HubLiverySpec(code: 'DAL', label: 'Delta 757-200', typeCode: 'B752', fuselage: Color(0xFFF8FAFC), stripe: Color(0xFF0B2D6E), tail: Color(0xFF0B2D6E)),
+      HubLiverySpec(code: 'DAL', label: 'Delta CRJ-900', typeCode: 'CRJ9', fuselage: Color(0xFFF8FAFC), stripe: Color(0xFF0B2D6E), tail: Color(0xFFE01933)),
+      HubLiverySpec(code: 'SWA', label: 'Southwest 737 MAX', typeCode: 'B38M', fuselage: Color(0xFF1D4ED8), stripe: Color(0xFFFACC15), tail: Color(0xFFDC2626)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 2,
+    icao: 'OMDB',
+    iata: 'DXB',
+    name: 'Dubai International',
+    city: 'Dubai',
+    country: 'United Arab Emirates',
+    lat: 25.2532,
+    lon: 55.3657,
+    passengersM: 92.3,
+    runwaysLabel: '2 parallel NW-SE',
+    landmarkTag: 'Silver Wing Concourses',
+    runways: [
+      Runway3D(ident: '12L/30R', headingDeg: 119, lengthM: 4000, xM: -760, zM: 760),
+      Runway3D(ident: '12R/30L', headingDeg: 119, lengthM: 4447, xM: 760, zM: -760),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'UAE', label: 'Emirates A380-800', typeCode: 'A388', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8A951), tail: Color(0xFFD71920)),
+      HubLiverySpec(code: 'UAE', label: 'Emirates A380-800', typeCode: 'A388', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8A951), tail: Color(0xFF007A3D)),
+      HubLiverySpec(code: 'UAE', label: 'Emirates 777-300ER', typeCode: 'B77W', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8A951), tail: Color(0xFFD71920)),
+      HubLiverySpec(code: 'FDB', label: 'flydubai 737 MAX', typeCode: 'B38M', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF0057A8), tail: Color(0xFFF26522)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 3,
+    icao: 'KDFW',
+    iata: 'DFW',
+    name: 'Dallas Fort Worth International',
+    city: 'Dallas-Fort Worth',
+    country: 'United States',
+    lat: 32.8998,
+    lon: -97.0403,
+    passengersM: 87.8,
+    runwaysLabel: '5 N-S + 2 NE-SW',
+    landmarkTag: 'Horseshoe Terminals',
+    runways: [
+      Runway3D(ident: '17R/35L', headingDeg: 178, lengthM: 4084, xM: 0, zM: -1700),
+      Runway3D(ident: '17C/35C', headingDeg: 178, lengthM: 4085, xM: 0, zM: -850),
+      Runway3D(ident: '18L/36R', headingDeg: 179, lengthM: 4099, xM: 0, zM: 0),
+      Runway3D(ident: '18R/36L', headingDeg: 180, lengthM: 4085, xM: 0, zM: 850),
+      Runway3D(ident: '17L/35R', headingDeg: 177, lengthM: 2591, xM: 0, zM: 1700),
+      Runway3D(ident: '13L/31R', headingDeg: 128, lengthM: 2835, xM: -1500, zM: 500),
+      Runway3D(ident: '13R/31L', headingDeg: 128, lengthM: 2835, xM: 1500, zM: -500),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'AAL', label: 'American 787-9', typeCode: 'B789', fuselage: Color(0xFFD1D5DB), stripe: Color(0xFF1D4ED8), tail: Color(0xFFDC2626)),
+      HubLiverySpec(code: 'AAL', label: 'American 777-300ER', typeCode: 'B77W', fuselage: Color(0xFFD1D5DB), stripe: Color(0xFF1D4ED8), tail: Color(0xFFDC2626)),
+      HubLiverySpec(code: 'QTR', label: 'Qatar A350-1000', typeCode: 'A35K', fuselage: Color(0xFFF8FAFC), stripe: Color(0xFF5C0632), tail: Color(0xFF5C0632)),
+      HubLiverySpec(code: 'AAL', label: 'American A321neo', typeCode: 'A21N', fuselage: Color(0xFFD1D5DB), stripe: Color(0xFF1D4ED8), tail: Color(0xFF1D4ED8)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 4,
+    icao: 'KDEN',
+    iata: 'DEN',
+    name: 'Denver International',
+    city: 'Denver',
+    country: 'United States',
+    lat: 39.8561,
+    lon: -104.6737,
+    passengersM: 82.4,
+    runwaysLabel: '4 N-S + 2 diagonal',
+    landmarkTag: 'Peaked Tents + 3 Concourses',
+    runways: [
+      Runway3D(ident: '16L/34R', headingDeg: 178, lengthM: 3658, xM: -1700, zM: 0),
+      Runway3D(ident: '16R/34L', headingDeg: 178, lengthM: 3658, xM: -600, zM: 0),
+      Runway3D(ident: '17L/35R', headingDeg: 179, lengthM: 3658, xM: 600, zM: 0),
+      Runway3D(ident: '17R/35L', headingDeg: 179, lengthM: 3658, xM: 1700, zM: 0),
+      Runway3D(ident: '07/25', headingDeg: 88, lengthM: 3658, xM: 0, zM: 1500),
+      Runway3D(ident: '08/26', headingDeg: 98, lengthM: 3658, xM: 0, zM: -1500),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'UAL', label: 'United 787-9', typeCode: 'B789', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF1D4ED8), tail: Color(0xFF0C2340)),
+      HubLiverySpec(code: 'UAL', label: 'United 737 MAX 9', typeCode: 'B39M', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF1D4ED8), tail: Color(0xFF1D4ED8)),
+      HubLiverySpec(code: 'SWA', label: 'Southwest 737-800', typeCode: 'B738', fuselage: Color(0xFF1D4ED8), stripe: Color(0xFFF59E0B), tail: Color(0xFFDC2626)),
+      HubLiverySpec(code: 'FFT', label: 'Frontier A321neo', typeCode: 'A21N', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF047857), tail: Color(0xFF047857)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 5,
+    icao: 'LTFM',
+    iata: 'IST',
+    name: 'Istanbul Airport',
+    city: 'Istanbul',
+    country: 'Türkiye',
+    lat: 41.2753,
+    lon: 28.7519,
+    passengersM: 80.1,
+    runwaysLabel: '5 parallel N-S',
+    landmarkTag: 'Tulip Tower & 5 Piers',
+    runways: [
+      Runway3D(ident: '34L/16R', headingDeg: 338, lengthM: 4100, xM: 0, zM: -1800),
+      Runway3D(ident: '34R/16L', headingDeg: 338, lengthM: 4100, xM: 0, zM: -900),
+      Runway3D(ident: '35L/17R', headingDeg: 340, lengthM: 3060, xM: 0, zM: 0),
+      Runway3D(ident: '35R/17L', headingDeg: 340, lengthM: 3060, xM: 0, zM: 900),
+      Runway3D(ident: '36/18', headingDeg: 342, lengthM: 3060, xM: 0, zM: 1800),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'THY', label: 'Turkish 777-300ER', typeCode: 'B77W', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8102E), tail: Color(0xFFC8102E)),
+      HubLiverySpec(code: 'THY', label: 'Turkish A350-900', typeCode: 'A359', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8102E), tail: Color(0xFFC8102E)),
+      HubLiverySpec(code: 'THY', label: 'Turkish 787-9', typeCode: 'B789', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8102E), tail: Color(0xFFC8102E)),
+      HubLiverySpec(code: 'PGT', label: 'Pegasus A321neo', typeCode: 'A21N', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFF59E0B), tail: Color(0xFFF59E0B)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 6,
+    icao: 'EGLL',
+    iata: 'LHR',
+    name: 'London Heathrow',
+    city: 'London',
+    country: 'United Kingdom',
+    lat: 51.47,
+    lon: -0.4543,
+    passengersM: 83.9,
+    runwaysLabel: '2 parallel E-W',
+    landmarkTag: 'T5 Wave Arch + Satellites',
+    runways: [
+      Runway3D(ident: '09L/27R', headingDeg: 90, lengthM: 3902, xM: 0, zM: 750),
+      Runway3D(ident: '09R/27L', headingDeg: 90, lengthM: 3660, xM: 0, zM: -750),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'BAW', label: 'BA A380-800', typeCode: 'A388', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF075AAA), tail: Color(0xFFDA291C)),
+      HubLiverySpec(code: 'BAW', label: 'BA 747-400', typeCode: 'B744', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF075AAA), tail: Color(0xFFDA291C)),
+      HubLiverySpec(code: 'VIR', label: 'Virgin A350-1000', typeCode: 'A35K', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFE10A0A), tail: Color(0xFFE10A0A)),
+      HubLiverySpec(code: 'BAW', label: 'BA A320neo', typeCode: 'A20N', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF075AAA), tail: Color(0xFF075AAA)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 7,
+    icao: 'VIDP',
+    iata: 'DEL',
+    name: 'Indira Gandhi International',
+    city: 'New Delhi',
+    country: 'India',
+    lat: 28.5562,
+    lon: 77.1,
+    passengersM: 78.3,
+    runwaysLabel: '2 E-W + 2 NW-SE',
+    landmarkTag: 'T3 Radial Finger Piers',
+    runways: [
+      Runway3D(ident: '09/27', headingDeg: 88, lengthM: 4430, xM: -500, zM: 600),
+      Runway3D(ident: '10/28', headingDeg: 98, lengthM: 3810, xM: 1100, zM: 300),
+      Runway3D(ident: '11L/29R', headingDeg: 110, lengthM: 4430, xM: 0, zM: -600),
+      Runway3D(ident: '11R/29L', headingDeg: 110, lengthM: 3810, xM: 1000, zM: -900),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'AIC', label: 'Air India A350-900', typeCode: 'A359', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF9E1B32), tail: Color(0xFF9E1B32)),
+      HubLiverySpec(code: 'AIC', label: 'Air India 787-8', typeCode: 'B788', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF9E1B32), tail: Color(0xFF9E1B32)),
+      HubLiverySpec(code: 'IGO', label: 'IndiGo A321neo', typeCode: 'A21N', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF001B94), tail: Color(0xFF001B94)),
+      HubLiverySpec(code: 'IGO', label: 'IndiGo ATR 72-600', typeCode: 'AT76', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF001B94), tail: Color(0xFF001B94)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 8,
+    icao: 'ZGGG',
+    iata: 'CAN',
+    name: 'Guangzhou Baiyun International',
+    city: 'Guangzhou',
+    country: 'China',
+    lat: 23.3924,
+    lon: 113.2988,
+    passengersM: 76.4,
+    runwaysLabel: '3 parallel N-S',
+    landmarkTag: 'Twin-Spine Dragonfly Hub',
+    runways: [
+      Runway3D(ident: '01L/19R', headingDeg: 10, lengthM: 3800, xM: -1500, zM: 0),
+      Runway3D(ident: '01R/19L', headingDeg: 10, lengthM: 3600, xM: 0, zM: 0),
+      Runway3D(ident: '02L/20R', headingDeg: 10, lengthM: 3800, xM: 1500, zM: 0),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'CSN', label: 'China Southern A380', typeCode: 'A388', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF0072CE), tail: Color(0xFFDC2626)),
+      HubLiverySpec(code: 'CSN', label: 'China Southern 787-9', typeCode: 'B789', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF0072CE), tail: Color(0xFF0072CE)),
+      HubLiverySpec(code: 'CCA', label: 'Air China 747-8', typeCode: 'B748', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFC8102E), tail: Color(0xFFC8102E)),
+      HubLiverySpec(code: 'CSN', label: 'China Southern A321neo', typeCode: 'A21N', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF0072CE), tail: Color(0xFF0072CE)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 9,
+    icao: 'RJTT',
+    iata: 'HND',
+    name: 'Tokyo Haneda',
+    city: 'Tokyo',
+    country: 'Japan',
+    lat: 35.5494,
+    lon: 139.7798,
+    passengersM: 85.5,
+    runwaysLabel: '2 N-S + 2 NE-SW',
+    landmarkTag: 'Tokyo Bay Island Terminals',
+    runways: [
+      Runway3D(ident: '16R/34L', headingDeg: 160, lengthM: 3000, xM: -900, zM: 200),
+      Runway3D(ident: '16L/34R', headingDeg: 160, lengthM: 3360, xM: 900, zM: -200),
+      Runway3D(ident: '04/22', headingDeg: 40, lengthM: 2500, xM: 0, zM: 1300),
+      Runway3D(ident: '05/23', headingDeg: 50, lengthM: 2500, xM: 0, zM: -1300),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'ANA', label: 'ANA 787-9', typeCode: 'B789', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF00467F), tail: Color(0xFF00467F)),
+      HubLiverySpec(code: 'JAL', label: 'JAL A350-1000', typeCode: 'A35K', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFCC0000), tail: Color(0xFFCC0000)),
+      HubLiverySpec(code: 'ANA', label: 'ANA 777-300ER', typeCode: 'B77W', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF00A0DF), tail: Color(0xFF00467F)),
+      HubLiverySpec(code: 'JAL', label: 'JAL 737-800', typeCode: 'B738', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFCC0000), tail: Color(0xFFCC0000)),
+    ],
+  ),
+  TopAirport3D(
+    rank: 10,
+    icao: 'KLAX',
+    iata: 'LAX',
+    name: 'Los Angeles International',
+    city: 'Los Angeles',
+    country: 'United States',
+    lat: 33.9416,
+    lon: -118.4085,
+    passengersM: 76.6,
+    runwaysLabel: '4 parallel E-W',
+    landmarkTag: 'Horseshoe Loop & Theme Arch',
+    runways: [
+      Runway3D(ident: '06L/24R', headingDeg: 70, lengthM: 2721, xM: 0, zM: -1500),
+      Runway3D(ident: '06R/24L', headingDeg: 70, lengthM: 3135, xM: 0, zM: -1250),
+      Runway3D(ident: '07L/25R', headingDeg: 70, lengthM: 3685, xM: 0, zM: 1250),
+      Runway3D(ident: '07R/25L', headingDeg: 70, lengthM: 3382, xM: 0, zM: 1500),
+    ],
+    parkedFleet: [
+      HubLiverySpec(code: 'QFA', label: 'Qantas A380-800', typeCode: 'A388', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFFE40000), tail: Color(0xFFE40000)),
+      HubLiverySpec(code: 'DAL', label: 'Delta A350-900', typeCode: 'A359', fuselage: Color(0xFFF8FAFC), stripe: Color(0xFF0B2D6E), tail: Color(0xFFE01933)),
+      HubLiverySpec(code: 'UAL', label: 'United 787-9', typeCode: 'B789', fuselage: Color(0xFFFFFFFF), stripe: Color(0xFF1D4ED8), tail: Color(0xFF0C2340)),
+      HubLiverySpec(code: 'AAL', label: 'American 777-300ER', typeCode: 'B77W', fuselage: Color(0xFFD1D5DB), stripe: Color(0xFF1D4ED8), tail: Color(0xFFDC2626)),
+    ],
+  ),
+];

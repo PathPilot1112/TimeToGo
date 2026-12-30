@@ -382,14 +382,35 @@ const List<_TrainDexItem> _kTrainDex = [
   ),
 ];
 
+const List<String> _kAcCats = [
+  'All',
+  'Superjumbo',
+  'Widebody',
+  'Narrowbody',
+  'Regional',
+  'Military',
+  'GA',
+  'Helicopter',
+];
+
+const List<String> _kTrCats = [
+  'All',
+  'High-Speed EMU',
+  'Express',
+  'Locomotive',
+  'Metro',
+];
+
 class DexScreen extends StatefulWidget {
   final Set<String> spottedTypes;
   final int spottedRegCount;
+  final ValueChanged<String>? onTrackType;
 
   const DexScreen({
     super.key,
     required this.spottedTypes,
     required this.spottedRegCount,
+    this.onTrackType,
   });
 
   @override
@@ -400,6 +421,8 @@ class _DexScreenState extends State<DexScreen> {
   final LokoService _loko = LokoService();
   int _mode = 0; // 0 = Aircraft, 1 = Trains
   String _query = '';
+  String _acCat = 'All';
+  String _trCat = 'All';
   int _selectedIndex = 0;
   String? _lokoOutput;
   bool _lokoBusy = false;
@@ -417,6 +440,41 @@ class _DexScreenState extends State<DexScreen> {
     } finally {
       if (mounted) setState(() => _lokoBusy = false);
     }
+  }
+
+  void _openSeatingPlan(_AircraftDexItem aircraft) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF121212),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      builder: (_) => _SeatingPlanModal(aircraftName: aircraft.name),
+    );
+  }
+
+  void _showMobileDetail({
+    _AircraftDexItem? ac,
+    _TrainDexItem? tr,
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: TimeToGoColors.porcelain,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.78,
+        maxChildSize: 0.94,
+        minChildSize: 0.5,
+        builder: (_, ctrl) => ac != null
+            ? _buildAircraftDetail(ac, scrollCtrl: ctrl)
+            : _buildTrainDetail(tr!, scrollCtrl: ctrl),
+      ),
+    );
   }
 
   Widget _wikiImage(String query, double height) {
@@ -454,12 +512,125 @@ class _DexScreenState extends State<DexScreen> {
     );
   }
 
+  Widget _buildAircraftDetail(_AircraftDexItem item, {ScrollController? scrollCtrl}) {
+    return ListView(
+      controller: scrollCtrl,
+      padding: const EdgeInsets.all(20),
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(24), child: _wikiImage(item.wikiQuery, 200)),
+        const SizedBox(height: 14),
+        Text('${item.codes.join(' · ')}  ·  ${item.rarity}', style: monoStyle(fontSize: 11, color: TimeToGoColors.royalBlue)),
+        const SizedBox(height: 4),
+        Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: TimeToGoColors.deepNavy)),
+        const SizedBox(height: 8),
+        Text(item.summary, style: const TextStyle(fontSize: 13.5, height: 1.45, color: TimeToGoColors.ink)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+          child: Wrap(
+            spacing: 24,
+            runSpacing: 14,
+            children: [
+              _spec('Wingspan', item.wingspan),
+              _spec('Cruise', item.cruise),
+              _spec('Range', item.range),
+              _spec('Ceiling', item.ceiling),
+              _spec('Engines', item.engines),
+              _spec('Capacity', item.capacity),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (widget.onTrackType != null) ...[
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: TimeToGoColors.royalBlue,
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: () {
+              if (scrollCtrl != null) Navigator.of(context).pop();
+              widget.onTrackType!(item.codes.first);
+            },
+            icon: const Icon(Icons.radar, size: 17),
+            label: Text('Look for ${item.codes.first} on Live Radar', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 10),
+        ],
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: TimeToGoColors.deepNavy,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          onPressed: () => _openSeatingPlan(item),
+          icon: const Icon(Icons.event_seat, size: 17, color: Color(0xFF84CC16)),
+          label: const Text(
+            'Open Seating Plan & 3D Cabin',
+            style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTrainDetail(_TrainDexItem item, {ScrollController? scrollCtrl}) {
+    return ListView(
+      controller: scrollCtrl,
+      padding: const EdgeInsets.all(20),
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(24), child: _wikiImage(item.wikiQuery, 200)),
+        const SizedBox(height: 14),
+        Text('${item.operator} · ${item.country}', style: const TextStyle(fontSize: 12, color: TimeToGoColors.royalBlue, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 4),
+        Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: TimeToGoColors.deepNavy)),
+        const SizedBox(height: 8),
+        Text(item.summary, style: const TextStyle(fontSize: 13.5, height: 1.45, color: TimeToGoColors.ink)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+          child: Wrap(
+            spacing: 24,
+            runSpacing: 14,
+            children: [
+              _spec('Top Speed', item.speed),
+              _spec('Gauge', item.gauge),
+              _spec('Traction', item.traction),
+              _spec('Power', item.power),
+              _spec('Routes', item.routes),
+            ],
+          ),
+        ),
+        if (item.trainNo != null) ...[
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: TimeToGoColors.deepNavy, shape: const StadiumBorder()),
+            onPressed: _lokoBusy ? null : () => _lookupTrain(item.trainNo!),
+            icon: const Icon(Icons.train, size: 16),
+            label: Text(_lokoBusy ? 'Loading Loko live...' : 'Live Status (${item.trainNo}) · Train data by Loko'),
+          ),
+          if (_lokoOutput != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              child: Text(_lokoOutput!, style: monoStyle(fontSize: 10.5, fontWeight: FontWeight.w400)),
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 900;
     final q = _query.trim().toLowerCase();
 
     final acList = _kAircraftDex.where((e) {
+      if (_acCat != 'All' && e.category != _acCat) return false;
       if (q.isEmpty) return true;
       return e.name.toLowerCase().contains(q) ||
           e.category.toLowerCase().contains(q) ||
@@ -467,6 +638,7 @@ class _DexScreenState extends State<DexScreen> {
     }).toList();
 
     final trList = _kTrainDex.where((e) {
+      if (_trCat != 'All' && e.category != _trCat) return false;
       if (q.isEmpty) return true;
       return e.name.toLowerCase().contains(q) ||
           e.category.toLowerCase().contains(q) ||
@@ -476,6 +648,7 @@ class _DexScreenState extends State<DexScreen> {
     final activeCount = _mode == 0 ? acList.length : trList.length;
     final safeIdx = activeCount == 0 ? 0 : _selectedIndex.clamp(0, activeCount - 1);
     final unlocked = _kAircraftDex.where((e) => e.codes.any((c) => widget.spottedTypes.contains(c))).length;
+    final cats = _mode == 0 ? _kAcCats : _kTrCats;
 
     final listPane = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,7 +667,7 @@ class _DexScreenState extends State<DexScreen> {
                     ),
                     Text(
                       _mode == 0
-                          ? '$unlocked/${_kAircraftDex.length} spotted live · ${widget.spottedRegCount} tails'
+                          ? '$unlocked/${_kAircraftDex.length} spotted · Tap any plane for 3D Cabin & Seat Map'
                           : 'Indian Railways, locomotives & metros',
                       style: const TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted),
                     ),
@@ -537,12 +710,39 @@ class _DexScreenState extends State<DexScreen> {
             ),
           ),
         ),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: cats.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            itemBuilder: (context, idx) {
+              final cat = cats[idx];
+              final selected = (_mode == 0 ? _acCat : _trCat) == cat;
+              return ChoiceChip(
+                label: Text(cat, style: TextStyle(fontSize: 11.5, color: selected ? Colors.white : TimeToGoColors.ink)),
+                selected: selected,
+                selectedColor: TimeToGoColors.royalBlue,
+                backgroundColor: Colors.white,
+                onSelected: (_) => setState(() {
+                  if (_mode == 0) {
+                    _acCat = cat;
+                  } else {
+                    _trCat = cat;
+                  }
+                  _selectedIndex = 0;
+                }),
+              );
+            },
+          ),
+        ),
         Expanded(
           child: GridView.builder(
             padding: const EdgeInsets.all(16),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 260,
-              mainAxisExtent: 185,
+              mainAxisExtent: 192,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
             ),
@@ -554,7 +754,10 @@ class _DexScreenState extends State<DexScreen> {
                 final spotted = item.codes.any((c) => widget.spottedTypes.contains(c));
                 return InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => setState(() => _selectedIndex = i),
+                  onTap: () {
+                    setState(() => _selectedIndex = i);
+                    if (!isWide) _showMobileDetail(ac: item);
+                  },
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -577,7 +780,7 @@ class _DexScreenState extends State<DexScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: TimeToGoColors.deepNavy.withOpacity(0.8),
+                                  color: TimeToGoColors.deepNavy.withOpacity(0.82),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(item.codes.first, style: monoStyle(fontSize: 10, color: Colors.white)),
@@ -604,7 +807,15 @@ class _DexScreenState extends State<DexScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                              Text('${item.category} · ${item.wingspan}', style: const TextStyle(fontSize: 11, color: TimeToGoColors.slateMuted)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text('${item.category} · ${item.wingspan}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: TimeToGoColors.slateMuted)),
+                                  ),
+                                  const Icon(Icons.event_seat, size: 13, color: TimeToGoColors.royalBlue),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -616,10 +827,13 @@ class _DexScreenState extends State<DexScreen> {
                 final item = trList[i];
                 return InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => setState(() {
-                    _selectedIndex = i;
-                    _lokoOutput = null;
-                  }),
+                  onTap: () {
+                    setState(() {
+                      _selectedIndex = i;
+                      _lokoOutput = null;
+                    });
+                    if (!isWide) _showMobileDetail(tr: item);
+                  },
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -655,88 +869,12 @@ class _DexScreenState extends State<DexScreen> {
       ],
     );
 
-    Widget detailPane = const SizedBox.shrink();
-    if (_mode == 0 && acList.isNotEmpty) {
-      final item = acList[safeIdx];
-      detailPane = ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          ClipRRect(borderRadius: BorderRadius.circular(24), child: _wikiImage(item.wikiQuery, 200)),
-          const SizedBox(height: 14),
-          Text('${item.codes.join(' · ')}  ·  ${item.rarity}', style: monoStyle(fontSize: 11, color: TimeToGoColors.royalBlue)),
-          const SizedBox(height: 4),
-          Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: TimeToGoColors.deepNavy)),
-          const SizedBox(height: 8),
-          Text(item.summary, style: const TextStyle(fontSize: 13.5, height: 1.45, color: TimeToGoColors.ink)),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-            child: Wrap(
-              spacing: 24,
-              runSpacing: 14,
-              children: [
-                _spec('Wingspan', item.wingspan),
-                _spec('Cruise', item.cruise),
-                _spec('Range', item.range),
-                _spec('Ceiling', item.ceiling),
-                _spec('Engines', item.engines),
-                _spec('Capacity', item.capacity),
-              ],
-            ),
-          ),
-        ],
-      );
-    } else if (_mode == 1 && trList.isNotEmpty) {
-      final item = trList[safeIdx];
-      detailPane = ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          ClipRRect(borderRadius: BorderRadius.circular(24), child: _wikiImage(item.wikiQuery, 200)),
-          const SizedBox(height: 14),
-          Text('${item.operator} · ${item.country}', style: const TextStyle(fontSize: 12, color: TimeToGoColors.royalBlue, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: TimeToGoColors.deepNavy)),
-          const SizedBox(height: 8),
-          Text(item.summary, style: const TextStyle(fontSize: 13.5, height: 1.45, color: TimeToGoColors.ink)),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-            child: Wrap(
-              spacing: 24,
-              runSpacing: 14,
-              children: [
-                _spec('Top Speed', item.speed),
-                _spec('Gauge', item.gauge),
-                _spec('Traction', item.traction),
-                _spec('Power', item.power),
-                _spec('Routes', item.routes),
-              ],
-            ),
-          ),
-          if (item.trainNo != null) ...[
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: TimeToGoColors.deepNavy, shape: const StadiumBorder()),
-              onPressed: _lokoBusy ? null : () => _lookupTrain(item.trainNo!),
-              icon: const Icon(Icons.train, size: 16),
-              label: Text(_lokoBusy ? 'Loading Loko live...' : 'Live Status (${item.trainNo}) · Train data by Loko'),
-            ),
-            if (_lokoOutput != null) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-                child: Text(_lokoOutput!, style: monoStyle(fontSize: 10.5, fontWeight: FontWeight.w400)),
-              ),
-            ],
-          ],
-        ],
-      );
-    }
-
     if (isWide) {
+      final detailPane = _mode == 0 && acList.isNotEmpty
+          ? _buildAircraftDetail(acList[safeIdx])
+          : _mode == 1 && trList.isNotEmpty
+              ? _buildTrainDetail(trList[safeIdx])
+              : const SizedBox.shrink();
       return Row(
         children: [
           Expanded(flex: 7, child: listPane),
@@ -759,6 +897,400 @@ class _DexScreenState extends State<DexScreen> {
           Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: TimeToGoColors.deepNavy)),
         ],
       ),
+    );
+  }
+}
+
+class _SeatingPlanModal extends StatefulWidget {
+  final String aircraftName;
+  const _SeatingPlanModal({required this.aircraftName});
+
+  @override
+  State<_SeatingPlanModal> createState() => _SeatingPlanModalState();
+}
+
+class _SeatingPlanModalState extends State<_SeatingPlanModal> {
+  int _section = 1; // 1 Business, 2 Premium Economy, 3 Economy
+  String _selectedSeat = '14A';
+  bool _showCabin3d = true;
+  final TextEditingController _moodCtrl = TextEditingController(text: 'Excited & Relaxed');
+
+  @override
+  void dispose() {
+    _moodCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _isBooked(int index) => (index * 7 + _section) % 3 == 0;
+
+  @override
+  Widget build(BuildContext context) {
+    const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.9,
+      maxChildSize: 0.96,
+      minChildSize: 0.6,
+      builder: (context, scrollCtrl) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF121212),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: ListView(
+          controller: scrollCtrl,
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: TimeToGoColors.royalBlue,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.flight, color: Colors.white, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'CABIN & SEATING PLAN',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: Color(0xFF84CC16)),
+                      ),
+                      Text(
+                        widget.aircraftName,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white70),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            // Cabin Section Tabs
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in const [
+                  (1, 'Business'),
+                  (2, 'Premium'),
+                  (3, 'Economy'),
+                ])
+                  ChoiceChip(
+                    label: Text(
+                      'Sec ${entry.$1} (${entry.$2})',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _section == entry.$1 ? Colors.black : Colors.white70,
+                      ),
+                    ),
+                    selected: _section == entry.$1,
+                    selectedColor: const Color(0xFF84CC16),
+                    backgroundColor: const Color(0xFF1F2937),
+                    onSelected: (_) => setState(() => _section = entry.$1),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Toggle 3D Cabin View Card
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() => _showCabin3d = !_showCabin3d),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF84CC16).withOpacity(0.45)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: const Color(0xFF84CC16), borderRadius: BorderRadius.circular(10)),
+                      child: const Icon(Icons.view_in_ar, color: Colors.black, size: 20),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('3D Cabin View', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                          Text('Preview tilted seat layout · Seat $_selectedSeat highlighted', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF84CC16).withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        _showCabin3d ? 'Hide 3D' : 'Show 3D',
+                        style: const TextStyle(color: Color(0xFF84CC16), fontSize: 10.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showCabin3d) ...[
+              const SizedBox(height: 12),
+              Container(
+                height: 210,
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF84CC16).withOpacity(0.35)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Center(
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0016)
+                      ..rotateX(-0.78)
+                      ..rotateZ(0.46),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.06),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (int r = 0; r < 6; r++)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (int c = 0; c < 6; c++) ...[
+                                    if (c == 3) const SizedBox(width: 14),
+                                    Builder(builder: (_) {
+                                      final id = '${r + 1}${cols[c]}';
+                                      final booked = _isBooked(r * 6 + c);
+                                      final isSel = _selectedSeat == id;
+                                      return GestureDetector(
+                                        onTap: booked ? null : () => setState(() => _selectedSeat = id),
+                                        child: Container(
+                                          width: 26,
+                                          height: 22,
+                                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: isSel
+                                                ? TimeToGoColors.royalBlue
+                                                : booked
+                                                    ? Colors.purple.withOpacity(0.65)
+                                                    : Colors.white.withOpacity(0.18),
+                                            borderRadius: BorderRadius.circular(5),
+                                            border: isSel ? Border.all(color: Colors.white, width: 1.5) : null,
+                                          ),
+                                          child: Text(
+                                            id,
+                                            style: const TextStyle(fontSize: 7, fontWeight: FontWeight.w700, color: Colors.white),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            // Legend
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Choose Seats', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                Row(
+                  children: [
+                    _LegendDot(color: Colors.purple, label: 'Booked'),
+                    SizedBox(width: 10),
+                    _LegendDot(color: TimeToGoColors.royalBlue, label: 'Selected'),
+                    SizedBox(width: 10),
+                    _LegendDot(color: Colors.white30, label: 'Open'),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // 2D Interactive Seat Map Grid
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A24),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      for (final c in cols)
+                        Expanded(
+                          child: Center(
+                            child: Text(c, style: monoStyle(fontSize: 11, color: Colors.white54)),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 6,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 1.25,
+                    ),
+                    itemCount: 24,
+                    itemBuilder: (context, i) {
+                      final row = (i ~/ 6) + 1;
+                      final col = cols[i % 6];
+                      final seatId = '$row$col';
+                      final isSel = _selectedSeat == seatId;
+                      final booked = _isBooked(i);
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: booked ? null : () => setState(() => _selectedSeat = seatId),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? TimeToGoColors.royalBlue
+                                : booked
+                                    ? Colors.purple.withOpacity(0.55)
+                                    : Colors.white.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: isSel ? Border.all(color: Colors.white, width: 1.5) : null,
+                          ),
+                          child: Text(
+                            seatId,
+                            style: monoStyle(fontSize: 11, color: booked && !isSel ? Colors.white60 : Colors.white),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Mood & Confirm Footer
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Selected Seat: $_selectedSeat · Mood after landing?',
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _moodCtrl,
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Excited & Ready',
+                            hintStyle: const TextStyle(color: Colors.white38),
+                            filled: true,
+                            fillColor: Colors.black45,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(99),
+                              borderSide: const BorderSide(color: Colors.white24),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF84CC16),
+                          foregroundColor: Colors.black,
+                          shape: const StadiumBorder(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                        ),
+                        onPressed: () {
+                          final mood = _moodCtrl.text.trim();
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Seat $_selectedSeat confirmed for ${widget.aircraftName}${mood.isNotEmpty ? ' · "$mood"' : ''}'),
+                            ),
+                          );
+                        },
+                        child: const Text('Confirm', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _LegendDot({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 10.5)),
+      ],
     );
   }
 }

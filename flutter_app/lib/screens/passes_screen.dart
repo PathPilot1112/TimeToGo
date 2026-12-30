@@ -177,6 +177,20 @@ class _PassesScreenState extends State<PassesScreen> {
     }
   }
 
+  Future<void> _openQuickSeatPicker() async {
+    final seat = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF121212),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _QuickSeatPicker(initialSeat: _seatCtrl.text.trim()),
+    );
+    if (seat != null && mounted) {
+      setState(() => _seatCtrl.text = seat);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pass = _activePass;
@@ -190,11 +204,33 @@ class _PassesScreenState extends State<PassesScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Boarding Pass & Arrival Hub', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 4),
-        const Text(
-          'Store passes on-device for QR display, live Open-Meteo weather, and radar tracking.',
-          style: TextStyle(fontSize: 13, color: TimeToGoColors.slateMuted),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Boarding Pass & Arrival Hub', style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Store passes on-device for QR display, live Open-Meteo weather, seat picking, and radar tracking.',
+                    style: TextStyle(fontSize: 13, color: TimeToGoColors.slateMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (isWide)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: TimeToGoColors.royalBlue,
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: _openScannerSheet,
+                icon: const Icon(Icons.qr_code_scanner, size: 16),
+                label: const Text('Scan Pass'),
+              ),
+          ],
         ),
         const SizedBox(height: 20),
         if (isWide)
@@ -270,6 +306,10 @@ class _PassesScreenState extends State<PassesScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 26),
+          _buildLiveActivityShowcase(pass, etaSec),
+          const SizedBox(height: 22),
+          _buildEditorialCard(pass),
         ],
       ],
     );
@@ -337,9 +377,15 @@ class _PassesScreenState extends State<PassesScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _field(_seatCtrl, 'Seat', 'Seat #')),
-              const SizedBox(width: 10),
-              Expanded(child: _field(_gateCtrl, 'Gate', 'Gate #')),
+              Expanded(child: _field(_seatCtrl, 'Seat', '14A')),
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                tooltip: 'Pick seat visually',
+                onPressed: _openQuickSeatPicker,
+                icon: const Icon(Icons.event_seat, color: TimeToGoColors.royalBlue, size: 19),
+              ),
+              const SizedBox(width: 6),
+              Expanded(child: _field(_gateCtrl, 'Gate', 'B12')),
             ],
           ),
           const SizedBox(height: 16),
@@ -358,12 +404,21 @@ class _PassesScreenState extends State<PassesScreen> {
     );
   }
 
+  /// Upgraded AirNook Sky-Gradient Boarding Pass Hero Card matching web PassesView
   Widget _buildPassCard(BoardingPass pass) {
+    final dayStr = '${pass.arrivalTime.day.toString().padLeft(2, '0')}/${pass.arrivalTime.month.toString().padLeft(2, '0')}';
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: TimeToGoColors.deepNavy,
-        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF3A83E6), Color(0xFF1B4B98), Color(0xFF0A2656)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: const [
+          BoxShadow(color: Color(0x330A2656), blurRadius: 24, offset: Offset(0, 10)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -374,65 +429,123 @@ class _PassesScreenState extends State<PassesScreen> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      color: TimeToGoColors.royalBlue,
-                      borderRadius: BorderRadius.circular(999),
+                      color: Colors.white.withOpacity(0.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white24),
                     ),
-                    child: Text(
-                      pass.flightNumber,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
+                    child: const Icon(Icons.flight_land, color: Colors.white, size: 18),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '${pass.airline} · ${pass.cabin}',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  const SizedBox(width: 8),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('AirNook', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
+                      Text('Verified Boarding Pass', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                    ],
                   ),
                 ],
               ),
-              Text('PNR: ${pass.pnr}', style: monoStyle(fontSize: 12, color: Colors.white70)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Text(
+                  '${pass.flightNumber} / GATE ${pass.gate}',
+                  style: monoStyle(fontSize: 11, color: Colors.white),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            decoration: const BoxDecoration(
-              border: Border.symmetric(horizontal: BorderSide(color: Colors.white24)),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F2E68).withOpacity(0.82),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white12),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(pass.originIata, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: Colors.white)),
-                    Text(pass.originCity, style: const TextStyle(fontSize: 12, color: Colors.white70)),
-                  ],
+                const Text(
+                  'FLY WITH\nCONFIDENCE',
+                  style: TextStyle(
+                    fontSize: 26,
+                    height: 1.02,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: -0.4,
+                  ),
                 ),
-                Column(
-                  children: [
-                    const Icon(Icons.flight_land, color: TimeToGoColors.skyBlue, size: 26),
-                    const SizedBox(height: 4),
-                    Text(pass.callsign, style: monoStyle(fontSize: 11, color: Colors.white70)),
-                  ],
+                const SizedBox(height: 6),
+                const Text(
+                  'SMART PLANNING, SMOOTH FLYING',
+                  style: TextStyle(fontSize: 10, letterSpacing: 1.4, color: Color(0xFF93C5FD), fontWeight: FontWeight.w600),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(pass.destIata, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: Colors.white)),
-                    Text(pass.destCity, style: const TextStyle(fontSize: 12, color: Colors.white70)),
-                  ],
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.only(top: 10),
+                  decoration: const BoxDecoration(
+                    border: Border(top: BorderSide(color: Colors.white12)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('${pass.originIata} (${pass.originCity})', style: monoStyle(fontSize: 11.5, color: Colors.white)),
+                      const Text('→', style: TextStyle(color: Color(0xFF93C5FD), fontWeight: FontWeight.w800)),
+                      Text('${pass.destIata} (${pass.destCity})', style: monoStyle(fontSize: 11.5, color: Colors.white)),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
+          // Tear line
           Row(
             children: [
-              Expanded(child: _passDetail('Terminal / Gate', '${pass.terminal} · ${pass.gate}')),
-              Expanded(child: _passDetail('Seat', pass.seat)),
-              Expanded(child: _passDetail('Passenger', pass.passengerLastName)),
+              const Expanded(child: Divider(color: Colors.white30)),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text('PNR · ${pass.pnr}', style: monoStyle(fontSize: 9.5, color: Colors.white70)),
+              ),
+              const Expanded(child: Divider(color: Colors.white30)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // 3-column Date / Seat / Cabin
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.black12,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: _passDetailCenter('DATE', dayStr)),
+                Container(width: 1, height: 32, color: Colors.white24),
+                Expanded(child: _passDetailCenter('SEAT', pass.seat)),
+                Container(width: 1, height: 32, color: Colors.white24),
+                Expanded(child: _passDetailCenter('CABIN', pass.cabin)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
@@ -441,28 +554,22 @@ class _PassesScreenState extends State<PassesScreen> {
                 ),
                 child: QrImageView(
                   data: '${pass.pnr}|${pass.callsign}|${pass.originIata}-${pass.destIata}|${pass.seat}',
-                  size: 64,
+                  size: 60,
                   eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: TimeToGoColors.deepNavy),
                   dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: TimeToGoColors.deepNavy),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(pass.aircraftType, style: const TextStyle(fontSize: 12, color: Colors.white60)),
               Row(
                 children: [
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: TimeToGoColors.royalBlue,
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF1B4B98),
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () => widget.onTrackCallsign(pass.callsign),
                     icon: const Icon(Icons.radar, size: 16),
-                    label: const Text('Track on Radar', style: TextStyle(fontSize: 12)),
+                    label: const Text('Track on Radar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
@@ -473,6 +580,172 @@ class _PassesScreenState extends State<PassesScreen> {
                 ],
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveActivityShowcase(BoardingPass pass, int etaSec) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: const Color(0xFF121212),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('LIVE ACTIVITY PREVIEW', style: TextStyle(fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B))),
+                  SizedBox(height: 2),
+                  Text('Dynamic Island & Lock Screen', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.45)),
+                ),
+                child: Text('LIVE', style: monoStyle(fontSize: 10.5, color: const Color(0xFFF59E0B))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0xFFF59E0B), width: 1.8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Text(pass.originIata, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: Text('→', style: TextStyle(color: Colors.white38, fontSize: 20)),
+                        ),
+                        Text(pass.destIata, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white)),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text('FLIGHT', style: TextStyle(fontSize: 9, color: Color(0xFFF59E0B), fontWeight: FontWeight.w700)),
+                        Text(pass.flightNumber, style: monoStyle(fontSize: 13, color: Colors.white)),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      etaSec > 0 ? 'Arrive in ${formatDurationSec(etaSec)}' : 'Arrived',
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: Colors.greenAccent.withOpacity(0.45)),
+                      ),
+                      child: Text('Seat ${pass.seat}', style: monoStyle(fontSize: 10.5, color: Colors.greenAccent)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: const LinearProgressIndicator(
+                    value: 0.62,
+                    minHeight: 8,
+                    backgroundColor: Colors.white12,
+                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEditorialCard(BoardingPass pass) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDE047),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFCA8A04).withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('[ EDITORIAL CONCEPT ]', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0B1F4D))),
+              Text('TimeToGo Radar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF0B1F4D))),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${pass.originIata} → ${pass.destIata}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: TimeToGoColors.deepNavy)),
+                        Text('${pass.airline} · ${pass.flightNumber}', style: const TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted)),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: TimeToGoColors.containerBlue, borderRadius: BorderRadius.circular(99)),
+                      child: const Text('Live Track', style: TextStyle(color: TimeToGoColors.royalBlue, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('${pass.originCity} → ${pass.destCity}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    Text(pass.aircraftType, style: monoStyle(fontSize: 11, color: TimeToGoColors.deepNavy)),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -511,12 +784,11 @@ class _PassesScreenState extends State<PassesScreen> {
     );
   }
 
-  Widget _passDetail(String label, String val) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _passDetailCenter(String label, String val) => Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+          Text(label, style: const TextStyle(fontSize: 10, color: Colors.white60, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
-          Text(val, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white), overflow: TextOverflow.ellipsis),
+          Text(val, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white), overflow: TextOverflow.ellipsis),
         ],
       );
 
@@ -560,6 +832,86 @@ class _PassesScreenState extends State<PassesScreen> {
           Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: primary ? Colors.white : TimeToGoColors.ink)),
           const SizedBox(height: 2),
           Text(subtitle, style: TextStyle(fontSize: 12, color: primary ? Colors.white70 : TimeToGoColors.slateMuted), overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickSeatPicker extends StatefulWidget {
+  final String initialSeat;
+  const _QuickSeatPicker({required this.initialSeat});
+
+  @override
+  State<_QuickSeatPicker> createState() => _QuickSeatPickerState();
+}
+
+class _QuickSeatPickerState extends State<_QuickSeatPicker> {
+  late String _seat = widget.initialSeat.isNotEmpty ? widget.initialSeat : '14A';
+
+  @override
+  Widget build(BuildContext context) {
+    const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Select Boarding Pass Seat', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+              IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close, color: Colors.white70)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 6,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.25,
+            ),
+            itemCount: 24,
+            itemBuilder: (_, i) {
+              final id = '${(i ~/ 6) + 1}${cols[i % 6]}';
+              final booked = (i * 5) % 4 == 0;
+              final sel = _seat == id;
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: booked ? null : () => setState(() => _seat = id),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? TimeToGoColors.royalBlue
+                        : booked
+                            ? Colors.purple.withOpacity(0.55)
+                            : Colors.white12,
+                    borderRadius: BorderRadius.circular(8),
+                    border: sel ? Border.all(color: Colors.white, width: 1.5) : null,
+                  ),
+                  child: Text(id, style: monoStyle(fontSize: 11, color: Colors.white)),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF84CC16),
+                foregroundColor: Colors.black,
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: () => Navigator.of(context).pop(_seat),
+              child: Text('Use Seat $_seat', style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
         ],
       ),
     );
