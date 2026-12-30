@@ -9,6 +9,7 @@ import '../services/loko_service.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
 import '../widgets/swipe_card_deck.dart';
+import '../widgets/seating_plan_sheet.dart';
 
 enum _TrainMapLayer { street, satellite }
 
@@ -1106,6 +1107,37 @@ class _TrainsScreenState extends State<TrainsScreen> {
                           _metric('Journey Date', t.journeyDate),
                           _metric('Updated', t.updatedAt ?? 'Live'),
                         ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: TimeToGoColors.deepNavy,
+                            shape: const StadiumBorder(),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          onPressed: () {
+                            showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: const Color(0xFF121212),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                              ),
+                              builder: (_) => SeatingPlanSheet(
+                                title: t.trainName,
+                                code: t.trainNumber,
+                                isTrain: true,
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.train, size: 16, color: Color(0xFF84CC16)),
+                          label: const Text(
+                            'Open Coach Seating Plan',
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white),
+                          ),
+                        ),
                       ),
                     ],
                   ),

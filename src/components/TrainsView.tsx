@@ -42,6 +42,7 @@ import {
   type WikimediaPhoto,
 } from '../lib/openskyApi';
 import { SwipeCardDeck, type SwipeDeckCard } from './SwipeCardDeck';
+import { SeatingPlanModal } from './SeatingPlanModal';
 
 type DrawerMode = null | 'board' | 'metros' | 'search';
 type TrainMapStyle = 'street' | 'satellite';
@@ -380,6 +381,7 @@ export function TrainsView() {
     scanning: false,
   });
   const [selectedTrain, setSelectedTrain] = useState<LokoLiveStatusParsed | null>(null);
+  const [showTrainSeating, setShowTrainSeating] = useState(false);
   const scanAbortRef = useRef<AbortController | null>(null);
 
   const handleLokoError = useCallback((err: unknown, fallback: string) => {
@@ -827,6 +829,15 @@ export function TrainsView() {
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowTrainSeating(true)}
+              className="w-full py-2.5 rounded-full bg-[#0B1F4D] hover:bg-[#1F5BFF] text-white text-xs font-semibold transition-colors shadow-sm flex items-center justify-center gap-2"
+            >
+              <TrainFront className="w-3.5 h-3.5 text-[#84CC16]" />
+              <span>Open Coach Seating Plan</span>
+            </button>
           </div>
         ),
       },
@@ -1413,6 +1424,15 @@ export function TrainsView() {
             )}
           </div>
         </aside>
+      )}
+
+      {showTrainSeating && selectedTrain && (
+        <SeatingPlanModal
+          kind="train"
+          code={selectedTrain.trainNumber}
+          name={selectedTrain.trainName}
+          onClose={() => setShowTrainSeating(false)}
+        />
       )}
     </div>
   );

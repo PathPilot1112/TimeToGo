@@ -1,8 +1,10 @@
 import type {
+  FlightProviderId,
   GlobalAirport,
   GlobalAirportDetail,
   OpenSkyFlight,
   OpenSkyStatus,
+  ProvidersStatusResponse,
   StatesResponse,
   TrackResponse,
   UserLocationInfo,
@@ -21,8 +23,12 @@ async function fetchJson<T>(url: string): Promise<T> {
   return body;
 }
 
-export function getOpenSkyStatus(): Promise<OpenSkyStatus> {
-  return fetchJson<OpenSkyStatus>('/api/opensky/status');
+export function getOpenSkyStatus(probe = false): Promise<OpenSkyStatus> {
+  return fetchJson<OpenSkyStatus>(`/api/opensky/status${probe ? '?probe=1' : ''}`);
+}
+
+export function getProvidersStatus(probe = false): Promise<ProvidersStatusResponse> {
+  return fetchJson<ProvidersStatusResponse>(`/api/providers/status${probe ? '?probe=1' : ''}`);
 }
 
 export interface StatesQuery {
@@ -136,37 +142,81 @@ export async function fetchLiveStates(query: StatesQuery = {}): Promise<StatesRe
         }
       }
 
+      let activeProvider: FlightProviderId | null = merged.size > 0 ? 'opensky' : null;
+      const mapV2Ac = (
+        acList: Array<Record<string, unknown>>,
+        src: 'adsb.lol' | 'adsb.fi' | 'adsb.one'
+      ) => {
+        for (const a of acList) {
+          const lat = typeof a.lat === 'number' ? a.lat : null;
+          const lon = typeof a.lon === 'number' ? a.lon : null;
+          const hex = typeof a.hex === 'string' ? a.hex.trim().toLowerCase() : '';
+          if (lat === null || lon === null || !hex) continue;
+          const altRaw = a.alt_baro;
+          const existing = merged.get(hex);
+          merged.set(hex, {
+            icao24: hex,
+            callsign: (typeof a.flight === 'string' && a.flight.trim()) || existing?.callsign || null,
+            origin_country: existing?.origin_country || (typeof a.ownOp === 'string' && a.ownOp.trim()) || 'ADS-B',
+            time_position: serverTime,
+            last_contact: serverTime,
+            longitude: lon,
+            latitude: lat,
+            baro_altitude: typeof altRaw === 'number' ? altRaw * 0.3048 : existing?.baro_altitude ?? null,
+            on_ground: altRaw === 'ground',
+            velocity: typeof a.gs === 'number' ? a.gs * 0.514444 : existing?.velocity ?? null,
+            true_track: typeof a.track === 'number' ? a.track : existing?.true_track ?? null,
+            vertical_rate: typeof a.baro_rate === 'number' ? a.baro_rate / 196.85 : existing?.vertical_rate ?? null,
+            geo_altitude: typeof a.alt_geom === 'number' ? a.alt_geom * 0.3048 : existing?.geo_altitude ?? null,
+            squawk: typeof a.squawk === 'string' ? a.squawk : existing?.squawk ?? null,
+            spi: Boolean(a.spi),
+            position_source: 0,
+            registration: (typeof a.r === 'string' && a.r.trim()) || existing?.registration || null,
+            typeCode: (typeof a.t === 'string' && a.t.trim().toUpperCase()) || existing?.typeCode || null,
+            source: src,
+          });
+        }
+      };
+
       for (const adsbRes of adsbResList) {
         if (adsbRes.status === 'fulfilled' && adsbRes.value.ok) {
           const j = (await adsbRes.value.json()) as { ac?: Array<Record<string, unknown>> };
-          for (const a of j.ac ?? []) {
-            const lat = typeof a.lat === 'number' ? a.lat : null;
-            const lon = typeof a.lon === 'number' ? a.lon : null;
-            const hex = typeof a.hex === 'string' ? a.hex.trim().toLowerCase() : '';
-            if (lat === null || lon === null || !hex) continue;
-            const altRaw = a.alt_baro;
-            const existing = merged.get(hex);
-            merged.set(hex, {
-              icao24: hex,
-              callsign: (typeof a.flight === 'string' && a.flight.trim()) || existing?.callsign || null,
-              origin_country: existing?.origin_country || (typeof a.ownOp === 'string' && a.ownOp.trim()) || 'ADS-B',
-              time_position: serverTime,
-              last_contact: serverTime,
-              longitude: lon,
-              latitude: lat,
-              baro_altitude: typeof altRaw === 'number' ? altRaw * 0.3048 : existing?.baro_altitude ?? null,
-              on_ground: altRaw === 'ground',
-              velocity: typeof a.gs === 'number' ? a.gs * 0.514444 : existing?.velocity ?? null,
-              true_track: typeof a.track === 'number' ? a.track : existing?.true_track ?? null,
-              vertical_rate: typeof a.baro_rate === 'number' ? a.baro_rate / 196.85 : existing?.vertical_rate ?? null,
-              geo_altitude: typeof a.alt_geom === 'number' ? a.alt_geom * 0.3048 : existing?.geo_altitude ?? null,
-              squawk: typeof a.squawk === 'string' ? a.squawk : existing?.squawk ?? null,
-              spi: Boolean(a.spi),
-              position_source: 0,
-              registration: (typeof a.r === 'string' && a.r.trim()) || existing?.registration || null,
-              typeCode: (typeof a.t === 'string' && a.t.trim().toUpperCase()) || existing?.typeCode || null,
-              source: 'adsb.lol',
-            });
+          mapV2Ac(j.ac ?? [], 'adsb.lol');
+          if (!activeProvider && merged.size > 0) activeProvider = 'adsb.lol';
+        }
+      }
+
+      // Additional keyless browser backups (adsb.fi -> adsb.one) if OpenSky and adsb.lol return nothing
+      if (merged.size === 0 && (query.icao24 || hasBbox)) {
+        const extraBackups: Array<{ id: 'adsb.fi' | 'adsb.one'; url: string }> = [];
+        if (query.icao24) {
+          const h = query.icao24.toLowerCase();
+          extraBackups.push(
+            { id: 'adsb.fi', url: `https://opendata.adsb.fi/api/v2/hex/${h}` },
+            { id: 'adsb.one', url: `https://api.adsb.one/v2/hex/${h}` }
+          );
+        } else if (hasBbox) {
+          const midLat = (query.lamin! + query.lamax!) / 2;
+          const midLon = (query.lomin! + query.lomax!) / 2;
+          const spanDeg = Math.max(Math.abs(query.lamax! - query.lamin!), Math.abs(query.lomax! - query.lomin!));
+          const radiusNm = Math.max(80, Math.min(250, Math.round(spanDeg * 42)));
+          extraBackups.push(
+            { id: 'adsb.fi', url: `https://opendata.adsb.fi/api/v3/lat/${midLat.toFixed(2)}/lon/${midLon.toFixed(2)}/dist/${radiusNm}` },
+            { id: 'adsb.one', url: `https://api.adsb.one/v2/point/${midLat.toFixed(2)}/${midLon.toFixed(2)}/${radiusNm}` }
+          );
+        }
+        for (const bk of extraBackups) {
+          try {
+            const resp = await fetch(bk.url, { signal: AbortSignal.timeout(6000) });
+            if (!resp.ok) continue;
+            const j = (await resp.json()) as { ac?: Array<Record<string, unknown>> };
+            mapV2Ac(j.ac ?? [], bk.id);
+            if (merged.size > 0) {
+              activeProvider = bk.id;
+              break;
+            }
+          } catch {
+            // Try next backup provider
           }
         }
       }
@@ -184,6 +234,8 @@ export async function fetchLiveStates(query: StatesQuery = {}): Promise<StatesRe
           retryAfter: null,
           cached: false,
           authMode: 'anonymous',
+          activeProvider,
+          failoverUsed: activeProvider !== 'opensky',
         },
       };
     } catch {

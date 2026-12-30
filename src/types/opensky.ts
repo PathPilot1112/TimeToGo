@@ -1,3 +1,47 @@
+export type FlightProviderId = 'opensky' | 'flightradar24' | 'adsb.lol' | 'adsb.fi' | 'adsb.one';
+
+export type ProviderHealthState =
+  | 'healthy'
+  | 'degraded'
+  | 'rate_limited'
+  | 'cooldown'
+  | 'unavailable'
+  | 'not_configured'
+  | 'standby';
+
+export interface ProviderHealth {
+  id: FlightProviderId;
+  name: string;
+  role: 'primary' | 'backup_1' | 'backup_2' | 'backup_3' | 'backup_4';
+  requiresKey: boolean;
+  configured: boolean;
+  state: ProviderHealthState;
+  lastStatus: number | null;
+  lastLatencyMs: number | null;
+  lastCheckedAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  remaining: number | null;
+  retryAfterSec: number | null;
+  cooldownUntil: string | null;
+  consecutiveFailures: number;
+  totalRequests: number;
+  totalFailures: number;
+  lastAircraftCount: number | null;
+}
+
+export interface ProvidersStatusResponse {
+  activeProvider: FlightProviderId | null;
+  primaryProvider: FlightProviderId;
+  failoverActive: boolean;
+  lastSwitchAt: string | null;
+  lastSwitchReason: string | null;
+  checkedAt: string;
+  probed: boolean;
+  probeCooldownSec: number;
+  providers: ProviderHealth[];
+}
+
 export interface AircraftState {
   icao24: string;
   callsign: string | null;
@@ -17,7 +61,7 @@ export interface AircraftState {
   position_source: number;
   registration?: string | null;
   typeCode?: string | null;
-  source?: 'opensky' | 'adsb.lol';
+  source?: FlightProviderId;
 }
 
 export interface OpenSkyMeta {
@@ -25,6 +69,8 @@ export interface OpenSkyMeta {
   retryAfter: number | null;
   cached?: boolean;
   authMode?: 'oauth2' | 'anonymous';
+  activeProvider?: FlightProviderId | null;
+  failoverUsed?: boolean;
 }
 
 export interface StatesResponse {
@@ -74,6 +120,11 @@ export interface OpenSkyStatus {
   remaining: number | null;
   retryAfter: number | null;
   serverTime: number;
+  state?: ProviderHealthState;
+  activeProvider?: FlightProviderId | null;
+  failoverActive?: boolean;
+  lastSwitchReason?: string | null;
+  providers?: ProviderHealth[];
 }
 
 export interface WeatherCurrent {

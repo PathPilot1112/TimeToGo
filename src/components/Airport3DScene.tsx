@@ -345,69 +345,64 @@ function buildAirportModel(airport: TopAirport3D, maxAniso: number, isSoftwareGl
     group.add(bay);
   }
 
-  // Apron concrete slab with yellow taxiway lines & red safety stand boxes
-  const apronTex = makeApronTexture(maxAniso);
-  const apron = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 24),
-    new THREE.MeshStandardMaterial({
-      map: apronTex,
-      roughness: 0.88,
-      metalness: 0.06,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    })
-  );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.set(0, 0.02, 1.5);
-  apron.receiveShadow = true;
-  group.add(apron);
-
-  // Secondary cargo apron
-  const cargoApron = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 9),
-    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.92 })
-  );
-  cargoApron.rotation.x = -Math.PI / 2;
-  cargoApron.position.set(-26, 0.018, 8);
-  cargoApron.receiveShadow = true;
-  group.add(cargoApron);
-
   const glassTex = makeTerminalGlassTexture(maxAniso);
   const mats = {
     terminalMat: new THREE.MeshStandardMaterial({ color: '#CBD5E1', metalness: 0.25, roughness: 0.45 }),
     glassMat: new THREE.MeshStandardMaterial({
       map: glassTex,
-      metalness: 0.65,
-      roughness: 0.14,
-      emissive: '#38BDF8',
-      emissiveIntensity: 0.18,
+      metalness: 0.62,
+      roughness: 0.16,
+      emissive: '#475569',
+      emissiveIntensity: 0.14,
     }),
     roofMat: new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.35, roughness: 0.4 }),
     silverRoofMat: new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.72, roughness: 0.22 }),
-    darkMat: new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.4, metalness: 0.5 }),
+    darkMat: new THREE.MeshStandardMaterial({ color: '#1F242B', roughness: 0.45, metalness: 0.45 }),
   };
 
   // Distinct structured terminal complex + parked type-accurate hub fleet
-  const { towerPos, towerStyle } = buildStructuredTerminalComplex(group, airport.icao, mats, isSoftwareGl);
+  const meta = buildStructuredTerminalComplex(group, airport.icao, mats, isSoftwareGl);
+  const { towerPos, towerStyle, apron: apronSpec, hangarPos, tankPos } = meta;
 
-  // Maintenance hangars + fuel farm tanks on cargo side
+  // Per-airport apron concrete slab strictly sized inside the runway corridor
+  const apronTex = makeApronTexture(maxAniso);
+  const apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(apronSpec.w, apronSpec.d),
+    new THREE.MeshStandardMaterial({
+      map: apronTex,
+      roughness: 0.88,
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.rotation.z = apronSpec.rotY ?? 0;
+  apron.position.set(apronSpec.x, 0.008, apronSpec.z);
+  apron.receiveShadow = true;
+  group.add(apron);
+
+  // Maintenance hangars & fuel farm tucked in verified clear pockets
   for (let h = 0; h < 2; h++) {
+    const hx = hangarPos[0] + h * 2.9;
+    const hz = hangarPos[1];
     const hangar = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 2.5, 4.4),
-      new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.65, metalness: 0.35 })
+      new THREE.BoxGeometry(2.4, 1.5, 2.2),
+      new THREE.MeshStandardMaterial({ color: '#64748B', roughness: 0.65, metalness: 0.32 }),
     );
-    hangar.position.set(-23.5 - h * 6.5, 1.25, 8.2);
+    hangar.position.set(hx, 0.75, hz);
     hangar.castShadow = !isSoftwareGl;
     group.add(hangar);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.85), mats.darkMat);
-    door.position.set(-23.5 - h * 6.5, 0.95, 5.99);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.15), mats.darkMat);
+    door.position.set(hx, 0.6, hz - 1.11);
+    door.rotation.y = Math.PI;
     group.add(door);
   }
   const tankMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.55, roughness: 0.32 });
   for (let t = 0; t < 3; t++) {
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.5, 16), tankMat);
-    tank.position.set(22 + t * 2.8, 0.75, 11);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.95, 14), tankMat);
+    tank.position.set(tankPos[0] + t * 1.65, 0.48, tankPos[1]);
     tank.castShadow = !isSoftwareGl;
     group.add(tank);
   }
@@ -564,19 +559,27 @@ function buildAirportModel(airport: TopAirport3D, maxAniso: number, isSoftwareGl
     group.add(crowns);
   }
 
-  // Apron floodlight masts
-  for (const lx of [-17, 0, 17]) {
+  // Apron floodlight masts anchored safely inside each airport's apron bounds
+  const apronRot = apronSpec.rotY ?? 0;
+  const apCos = Math.cos(apronRot);
+  const apSin = Math.sin(apronRot);
+  for (const fracX of [-0.42, 0, 0.42]) {
+    const localX = fracX * apronSpec.w;
+    const localZ = apronSpec.d * 0.44;
+    const mx = apronSpec.x + localX * apCos - localZ * apSin;
+    const mz = apronSpec.z + localX * apSin + localZ * apCos;
     const mast = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.12, 4.6, 6),
       new THREE.MeshStandardMaterial({ color: '#94A3B8', metalness: 0.7, roughness: 0.35 })
     );
-    mast.position.set(lx, 2.3, 12.2);
+    mast.position.set(mx, 2.3, mz);
     group.add(mast);
     const head = new THREE.Mesh(
       new THREE.BoxGeometry(0.85, 0.24, 0.35),
       new THREE.MeshBasicMaterial({ color: '#FEF9C3' })
     );
-    head.position.set(lx, 4.65, 12.1);
+    head.position.set(mx, 4.65, mz);
+    head.rotation.y = apronRot;
     group.add(head);
   }
 

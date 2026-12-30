@@ -2,17 +2,88 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
 
+class ProviderHealthStatus {
+  final String id;
+  final String name;
+  final String role;
+  final bool configured;
+  final String state; // healthy | rate_limited | cooldown | unavailable | not_configured | standby
+  final int? lastStatus;
+  final int? lastLatencyMs;
+  final DateTime? lastCheckedAt;
+  final DateTime? cooldownUntil;
+  final String? lastError;
+  final int? remaining;
+
+  const ProviderHealthStatus({
+    required this.id,
+    required this.name,
+    required this.role,
+    required this.configured,
+    required this.state,
+    this.lastStatus,
+    this.lastLatencyMs,
+    this.lastCheckedAt,
+    this.cooldownUntil,
+    this.lastError,
+    this.remaining,
+  });
+
+  bool get isCoolingDown => cooldownUntil != null && DateTime.now().isBefore(cooldownUntil!);
+}
+
+class ProvidersHealthSnapshot {
+  final String? activeProvider;
+  final bool failoverActive;
+  final String? lastSwitchReason;
+  final DateTime checkedAt;
+  final List<ProviderHealthStatus> providers;
+
+  const ProvidersHealthSnapshot({
+    required this.activeProvider,
+    required this.failoverActive,
+    this.lastSwitchReason,
+    required this.checkedAt,
+    required this.providers,
+  });
+}
+
 class StatesResult {
   final int time;
   final List<AircraftState> states;
   final int? remainingCredits;
   final String authMode;
+  final String activeProvider;
+  final bool failoverUsed;
 
   const StatesResult({
     required this.time,
     required this.states,
     this.remainingCredits,
     required this.authMode,
+    this.activeProvider = 'opensky',
+    this.failoverUsed = false,
+  });
+}
+
+class _MutableProviderHealth {
+  final String id;
+  final String name;
+  final String role;
+  String state;
+  int? lastStatus;
+  int? lastLatencyMs;
+  DateTime? lastCheckedAt;
+  DateTime? cooldownUntil;
+  String? lastError;
+  int? remaining;
+  int consecutiveFailures = 0;
+
+  _MutableProviderHealth({
+    required this.id,
+    required this.name,
+    required this.role,
+    this.state = 'standby',
   });
 }
 
@@ -20,23 +91,124 @@ class OpenSkyService {
   static const String _apiBase = 'https://opensky-network.org/api';
   static const String _tokenUrl =
       'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
+  static const String _userAgent = 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)';
 
   // Credentials supplied safely at build/run time via --dart-define or --dart-define-from-file=credentials.json
   static const String _envClientId = String.fromEnvironment('OPENSKY_CLIENT_ID');
   static const String _envClientSecret = String.fromEnvironment('OPENSKY_CLIENT_SECRET');
   static const String _jsonClientId = String.fromEnvironment('clientId');
   static const String _jsonClientSecret = String.fromEnvironment('clientSecret');
+  static const String _fr24ApiKey = String.fromEnvironment('FLIGHTRADAR24_API_KEY');
 
   static String get _clientId => _envClientId.isNotEmpty ? _envClientId : _jsonClientId;
   static String get _clientSecret => _envClientSecret.isNotEmpty ? _envClientSecret : _jsonClientSecret;
 
+  static const List<String> _priorityOrder = [
+    'opensky',
+    'flightradar24',
+    'adsb.lol',
+    'adsb.fi',
+    'adsb.one',
+  ];
+
+  final Map<String, _MutableProviderHealth> _health = {
+    'opensky': _MutableProviderHealth(id: 'opensky', name: 'OpenSky Network', role: 'primary'),
+    'flightradar24': _MutableProviderHealth(
+      id: 'flightradar24',
+      name: 'Flightradar24',
+      role: 'backup_1',
+      state: 'standby',
+    ),
+    'adsb.lol': _MutableProviderHealth(id: 'adsb.lol', name: 'ADSB.lol (v2)', role: 'backup_2'),
+    'adsb.fi': _MutableProviderHealth(id: 'adsb.fi', name: 'adsb.fi OpenData (v3)', role: 'backup_3'),
+    'adsb.one': _MutableProviderHealth(id: 'adsb.one', name: 'adsb.one (v2)', role: 'backup_4'),
+  };
+
   String? _accessToken;
   DateTime? _tokenExpiry;
   DateTime? _tokenBackoffUntil;
+  DateTime? _lastProbeAt;
   int? lastRemainingCredits;
+  String activeProvider = 'opensky';
+  String? lastSwitchReason;
 
   bool get hasCredentials => _clientId.isNotEmpty && _clientSecret.isNotEmpty;
+  bool get hasFlightradarKey => _fr24ApiKey.isNotEmpty;
   String get authMode => _accessToken != null ? 'OAuth2' : 'Open';
+
+  bool _isConfigured(String id) {
+    return true;
+  }
+
+  bool _isInCooldown(String id) {
+    final p = _health[id];
+    if (p == null || p.cooldownUntil == null) return false;
+    return DateTime.now().isBefore(p.cooldownUntil!);
+  }
+
+  void _recordSuccess(String id, {int status = 200, int? latencyMs, int? remaining, bool setActive = false}) {
+    final p = _health[id];
+    if (p == null) return;
+    p.state = 'healthy';
+    p.lastStatus = status;
+    p.lastLatencyMs = latencyMs ?? p.lastLatencyMs;
+    p.lastCheckedAt = DateTime.now();
+    p.cooldownUntil = null;
+    p.lastError = null;
+    p.consecutiveFailures = 0;
+    if (remaining != null) p.remaining = remaining;
+    if (setActive && activeProvider != id) {
+      activeProvider = id;
+      lastSwitchReason = id == 'opensky' ? 'Primary OpenSky recovered' : 'Switched to ${p.name}';
+    }
+  }
+
+  void _recordFailure(
+    String id, {
+    int? status,
+    int? latencyMs,
+    int? remaining,
+    int? retryAfterSec,
+    required String error,
+  }) {
+    final p = _health[id];
+    if (p == null) return;
+    final now = DateTime.now();
+    p.consecutiveFailures += 1;
+    p.lastCheckedAt = now;
+    p.lastStatus = status;
+    p.lastLatencyMs = latencyMs ?? p.lastLatencyMs;
+    p.lastError = error;
+    if (remaining != null) p.remaining = remaining;
+
+    if (status == 429) {
+      final waitSec = (retryAfterSec ?? 60).clamp(15, 300);
+      p.cooldownUntil = now.add(Duration(seconds: waitSec));
+      p.state = 'rate_limited';
+    } else if (status == 401 || status == 403) {
+      p.cooldownUntil = now.add(const Duration(seconds: 120));
+      p.state = 'unavailable';
+    } else {
+      final shift = (p.consecutiveFailures - 1).clamp(0, 3);
+      final waitSec = (30 * (1 << shift)).clamp(30, 300);
+      p.cooldownUntil = now.add(Duration(seconds: waitSec));
+      p.state = p.consecutiveFailures >= 2 ? 'unavailable' : 'cooldown';
+    }
+  }
+
+  int? _parseRetryAfter(Map<String, String> headers) {
+    final osRaw = headers['x-rate-limit-retry-after-seconds'];
+    if (osRaw != null) {
+      final n = int.tryParse(osRaw);
+      if (n != null && n > 0) return n.clamp(15, 300);
+    }
+    final stdRaw = headers['retry-after'];
+    if (stdRaw != null) {
+      final n = int.tryParse(stdRaw);
+      if (n != null && n > 0) return n.clamp(15, 300);
+    }
+    return null;
+  }
 
   Future<String?> _getToken({bool forceRefresh = false}) async {
     if (!hasCredentials) return null;
@@ -83,9 +255,10 @@ class OpenSkyService {
 
   Future<http.Response> _authedGet(Uri uri) async {
     String? token = await _getToken();
-    Map<String, String> headers = {'Accept': 'application/json'};
+    final headers = <String, String>{'Accept': 'application/json'};
     if (token != null) headers['Authorization'] = 'Bearer $token';
 
+    final started = DateTime.now();
     var resp = await http.get(uri, headers: headers).timeout(const Duration(seconds: 10));
     if (resp.statusCode == 401 && token != null) {
       token = await _getToken(forceRefresh: true);
@@ -100,66 +273,265 @@ class OpenSkyService {
     if (remHeader != null) {
       lastRemainingCredits = int.tryParse(remHeader);
     }
+
+    final latency = DateTime.now().difference(started).inMilliseconds;
+    if (resp.statusCode == 429) {
+      _recordFailure(
+        'opensky',
+        status: 429,
+        latencyMs: latency,
+        remaining: lastRemainingCredits,
+        retryAfterSec: _parseRetryAfter(resp.headers),
+        error: 'Rate limit reached (HTTP 429)',
+      );
+    } else if (resp.statusCode >= 500 || resp.statusCode == 401 || resp.statusCode == 403) {
+      _recordFailure(
+        'opensky',
+        status: resp.statusCode,
+        latencyMs: latency,
+        remaining: lastRemainingCredits,
+        error: 'HTTP ${resp.statusCode}',
+      );
+    }
     return resp;
   }
 
-  Future<List<AircraftState>> _fetchAdsbPoint(Uri uri) async {
+  List<AircraftState> _mapAdsbV2List(List<dynamic> acList) {
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final out = <AircraftState>[];
+    for (final raw in acList.whereType<Map<String, dynamic>>()) {
+      final lat = (raw['lat'] as num?)?.toDouble();
+      final lon = (raw['lon'] as num?)?.toDouble();
+      final hex = (raw['hex'] as String? ?? '').trim().toLowerCase();
+      if (lat == null || lon == null || hex.isEmpty) continue;
+      final altRaw = raw['alt_baro'];
+      final onGround = altRaw == 'ground';
+      final baroAlt = altRaw is num ? altRaw.toDouble() * 0.3048 : null;
+      final geomAlt = (raw['alt_geom'] as num?)?.toDouble();
+      final gs = (raw['gs'] as num?)?.toDouble();
+      final vRate = (raw['baro_rate'] as num?)?.toDouble();
+      final flight = (raw['flight'] as String?)?.trim();
+      final reg = (raw['r'] as String?)?.trim();
+      final typeCode = (raw['t'] as String?)?.trim().toUpperCase();
+      final ownOp = (raw['ownOp'] as String?)?.trim();
+      out.add(AircraftState(
+        icao24: hex,
+        callsign: (flight != null && flight.isNotEmpty) ? flight : null,
+        originCountry: (ownOp != null && ownOp.isNotEmpty) ? ownOp : 'ADS-B',
+        timePosition: nowSec,
+        lastContact: nowSec,
+        longitude: lon,
+        latitude: lat,
+        baroAltitude: baroAlt,
+        onGround: onGround,
+        velocity: gs != null ? gs * 0.514444 : null,
+        trueTrack: (raw['track'] as num?)?.toDouble(),
+        verticalRate: vRate != null ? vRate / 196.85 : null,
+        geoAltitude: geomAlt != null ? geomAlt * 0.3048 : null,
+        squawk: raw['squawk'] as String?,
+        spi: raw['spi'] == 1 || raw['spi'] == true,
+        positionSource: 0,
+        registration: (reg != null && reg.isNotEmpty) ? reg : null,
+        typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
+      ));
+    }
+    return out;
+  }
+
+  Future<List<AircraftState>> _fetchFlightradar24({GeoBounds? bounds, String? icao24}) async {
+    final started = DateTime.now();
+
+    // Official Flightradar24 API when FLIGHTRADAR24_API_KEY is configured
+    if (hasFlightradarKey) {
+      final params = <String, String>{'limit': '200'};
+      if (icao24 != null && icao24.isNotEmpty) {
+        params['hex'] = icao24.toUpperCase();
+      } else if (bounds != null) {
+        params['bounds'] =
+            '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}';
+      } else {
+        params['bounds'] = '60.0,20.0,-15.0,60.0';
+      }
+
+      final uri = Uri.parse('https://fr24api.flightradar24.com/api/live/flight-positions/full')
+          .replace(queryParameters: params);
+      try {
+        final resp = await http.get(uri, headers: {
+          'Accept': 'application/json',
+          'Accept-Version': 'v1',
+          'Authorization': 'Bearer $_fr24ApiKey',
+          'User-Agent': _userAgent,
+        }).timeout(const Duration(seconds: 7));
+        if (resp.statusCode == 200) {
+          final body = jsonDecode(resp.body) as Map<String, dynamic>;
+          final rows = (body['data'] as List<dynamic>?) ?? const [];
+          final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final out = <AircraftState>[];
+          for (final r in rows.whereType<Map<String, dynamic>>()) {
+            final lat = (r['lat'] as num?)?.toDouble();
+            final lon = (r['lon'] as num?)?.toDouble();
+            final hexRaw = (r['hex'] as String? ?? '').trim().toLowerCase();
+            final fr24Id = (r['fr24_id'] as String? ?? '').trim().toLowerCase();
+            final hex = hexRaw.length == 6 ? hexRaw : fr24Id;
+            if (lat == null || lon == null || hex.isEmpty) continue;
+            final altFt = (r['alt'] as num?)?.toDouble();
+            final gsKn = (r['gspeed'] as num?)?.toDouble();
+            final vsFpm = (r['vspeed'] as num?)?.toDouble();
+            final cs = (r['callsign'] as String?)?.trim();
+            final reg = (r['reg'] as String?)?.trim();
+            final typeCode = (r['type'] as String?)?.trim().toUpperCase();
+            final op = ((r['operating_as'] ?? r['painted_as']) as String?)?.trim();
+            out.add(AircraftState(
+              icao24: hex,
+              callsign: (cs != null && cs.isNotEmpty) ? cs : null,
+              originCountry: (op != null && op.isNotEmpty) ? op : 'FR24',
+              timePosition: nowSec,
+              lastContact: nowSec,
+              longitude: lon,
+              latitude: lat,
+              baroAltitude: altFt != null ? altFt * 0.3048 : null,
+              onGround: altFt != null && altFt <= 0 && (gsKn == null || gsKn < 45),
+              velocity: gsKn != null ? gsKn * 0.514444 : null,
+              trueTrack: (r['track'] as num?)?.toDouble(),
+              verticalRate: vsFpm != null ? vsFpm / 196.85 : null,
+              geoAltitude: altFt != null ? altFt * 0.3048 : null,
+              squawk: r['squawk'] as String?,
+              spi: false,
+              positionSource: 0,
+              registration: (reg != null && reg.isNotEmpty) ? reg : null,
+              typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
+            ));
+          }
+          _recordSuccess('flightradar24',
+              status: 200, latencyMs: DateTime.now().difference(started).inMilliseconds);
+          return out;
+        }
+      } catch (_) {
+        // Fall through to FR24 live zone feed below
+      }
+    }
+
+    // Keyless Flightradar24 live zone feed fallback
+    final feedBounds = bounds != null
+        ? '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}'
+        : '60.0,15.0,-15.0,60.0';
+    final feedUri = Uri.parse(
+      'https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${Uri.encodeComponent(feedBounds)}&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=0&estimated=1&maxage=14400&gliders=0&stats=0',
+    );
     try {
-      final resp = await http.get(uri, headers: {
+      final resp = await http.get(feedUri, headers: {
         'Accept': 'application/json',
-        'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)',
+        'User-Agent': 'Mozilla/5.0 (compatible; TimeToGo/1.0)',
       }).timeout(const Duration(seconds: 7));
-      if (resp.statusCode != 200) return const [];
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      final acList = (data['ac'] as List<dynamic>?) ?? const [];
+      final latency = DateTime.now().difference(started).inMilliseconds;
+      if (resp.statusCode != 200) {
+        _recordFailure(
+          'flightradar24',
+          status: resp.statusCode,
+          latencyMs: latency,
+          retryAfterSec: _parseRetryAfter(resp.headers),
+          error: resp.statusCode == 429 ? 'Rate limit reached (HTTP 429)' : 'HTTP ${resp.statusCode}',
+        );
+        return const [];
+      }
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
       final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final out = <AircraftState>[];
-      for (final raw in acList.whereType<Map<String, dynamic>>()) {
-        final lat = (raw['lat'] as num?)?.toDouble();
-        final lon = (raw['lon'] as num?)?.toDouble();
-        final hex = (raw['hex'] as String? ?? '').trim().toLowerCase();
-        if (lat == null || lon == null || hex.isEmpty) continue;
-        final altRaw = raw['alt_baro'];
-        final onGround = altRaw == 'ground';
-        final baroAlt = altRaw is num ? altRaw.toDouble() * 0.3048 : null;
-        final geomAlt = (raw['alt_geom'] as num?)?.toDouble();
-        final gs = (raw['gs'] as num?)?.toDouble();
-        final vRate = (raw['baro_rate'] as num?)?.toDouble();
-        final flight = (raw['flight'] as String?)?.trim();
-        final reg = (raw['r'] as String?)?.trim();
-        final typeCode = (raw['t'] as String?)?.trim().toUpperCase();
-        final ownOp = (raw['ownOp'] as String?)?.trim();
+      for (final entry in body.entries) {
+        final v = entry.value;
+        if (entry.key.length < 6 || v is! List || v.length < 16) continue;
+        final hex = (v[0] as String? ?? '').trim().toLowerCase();
+        final lat = (v[1] as num?)?.toDouble();
+        final lon = (v[2] as num?)?.toDouble();
+        if (hex.isEmpty || lat == null || lon == null) continue;
+        if (icao24 != null && icao24.isNotEmpty && hex != icao24.toLowerCase()) continue;
+        final altFt = (v[4] as num?)?.toDouble();
+        final gsKn = (v[5] as num?)?.toDouble();
+        final sqk = (v[6] as String?)?.trim();
+        final typeCode = (v[8] as String?)?.trim().toUpperCase();
+        final reg = (v[9] as String?)?.trim();
+        final tsSec = (v[10] as num?)?.toInt() ?? nowSec;
+        final onGround = v[14] == 1 || v[14] == true;
+        final vsFpm = (v[15] as num?)?.toDouble();
+        final cs = (v[16] as String?)?.trim();
+        final airline = v.length > 18 ? (v[18] as String?)?.trim().toUpperCase() : null;
         out.add(AircraftState(
           icao24: hex,
-          callsign: (flight != null && flight.isNotEmpty) ? flight : null,
-          originCountry: (ownOp != null && ownOp.isNotEmpty) ? ownOp : 'ADS-B',
-          timePosition: nowSec,
-          lastContact: nowSec,
+          callsign: (cs != null && cs.isNotEmpty) ? cs : null,
+          originCountry: (airline != null && airline.isNotEmpty) ? airline : 'FR24',
+          timePosition: tsSec,
+          lastContact: tsSec,
           longitude: lon,
           latitude: lat,
-          baroAltitude: baroAlt,
+          baroAltitude: onGround ? 0 : (altFt != null ? altFt * 0.3048 : null),
           onGround: onGround,
-          velocity: gs != null ? gs * 0.514444 : null,
-          trueTrack: (raw['track'] as num?)?.toDouble(),
-          verticalRate: vRate != null ? vRate / 196.85 : null,
-          geoAltitude: geomAlt != null ? geomAlt * 0.3048 : null,
-          squawk: raw['squawk'] as String?,
-          spi: raw['spi'] == 1 || raw['spi'] == true,
+          velocity: gsKn != null ? gsKn * 0.514444 : null,
+          trueTrack: (v[3] as num?)?.toDouble(),
+          verticalRate: vsFpm != null ? vsFpm / 196.85 : null,
+          geoAltitude: altFt != null ? altFt * 0.3048 : null,
+          squawk: (sqk != null && sqk.isNotEmpty) ? sqk : null,
+          spi: false,
           positionSource: 0,
           registration: (reg != null && reg.isNotEmpty) ? reg : null,
           typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
         ));
       }
+      _recordSuccess('flightradar24', status: 200, latencyMs: latency);
       return out;
     } catch (_) {
+      _recordFailure(
+        'flightradar24',
+        latencyMs: DateTime.now().difference(started).inMilliseconds,
+        error: 'Request failed or timed out',
+      );
       return const [];
     }
   }
 
-  Future<List<AircraftState>> _fetchAdsbLol({GeoBounds? bounds, String? icao24}) async {
+  Future<List<AircraftState>> _fetchAdsbPoint(Uri uri) async {
+    final resp = await http.get(uri, headers: {
+      'Accept': 'application/json',
+      'User-Agent': _userAgent,
+    }).timeout(const Duration(seconds: 7));
+    if (resp.statusCode != 200) {
+      throw Exception('HTTP ${resp.statusCode}');
+    }
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final acList = (data['ac'] as List<dynamic>?) ?? const [];
+    return _mapAdsbV2List(acList);
+  }
+
+  Future<List<AircraftState>> _fetchAdsbFamily(
+    String id, {
+    GeoBounds? bounds,
+    String? icao24,
+    int? maxHubs,
+  }) async {
+    Uri buildSpatialUri(double lat, double lon, int distNm) {
+      final fLat = lat.toStringAsFixed(2);
+      final fLon = lon.toStringAsFixed(2);
+      if (id == 'adsb.lol') {
+        return Uri.parse('https://api.adsb.lol/v2/lat/$fLat/lon/$fLon/dist/$distNm');
+      }
+      if (id == 'adsb.fi') {
+        return Uri.parse('https://opendata.adsb.fi/api/v3/lat/$fLat/lon/$fLon/dist/$distNm');
+      }
+      return Uri.parse('https://api.adsb.one/v2/point/$fLat/$fLon/$distNm');
+    }
+
+    Uri buildHexUri(String hex) {
+      final h = hex.toLowerCase();
+      if (id == 'adsb.lol') return Uri.parse('https://api.adsb.lol/v2/hex/$h');
+      if (id == 'adsb.fi') return Uri.parse('https://opendata.adsb.fi/api/v2/hex/$h');
+      return Uri.parse('https://api.adsb.one/v2/hex/$h');
+    }
+
+    final started = DateTime.now();
     try {
       if (icao24 != null && icao24.isNotEmpty) {
-        return _fetchAdsbPoint(Uri.parse('https://api.adsb.lol/v2/hex/${icao24.toLowerCase()}'));
+        final list = await _fetchAdsbPoint(buildHexUri(icao24));
+        _recordSuccess(id, latencyMs: DateTime.now().difference(started).inMilliseconds);
+        return list;
       }
 
       final uris = <Uri>[];
@@ -176,55 +548,174 @@ class OpenSkyService {
           (35.6, 139.7),
           (-33.9, 151.1),
         ];
-        for (final hub in globalHubs) {
-          uris.add(Uri.parse('https://api.adsb.lol/v2/lat/${hub.$1}/lon/${hub.$2}/dist/250'));
+        final limit = maxHubs ?? (id == 'adsb.fi' ? 2 : globalHubs.length);
+        for (final hub in globalHubs.take(limit)) {
+          uris.add(buildSpatialUri(hub.$1, hub.$2, 250));
         }
       } else {
         final latSpan = (bounds.lamax - bounds.lamin).abs();
         final lonSpan = (bounds.lomax - bounds.lomin).abs();
-        final cols = lonSpan > 16 ? 3 : (lonSpan > 7 ? 2 : 1);
-        final rows = latSpan > 14 ? 3 : (latSpan > 7 ? 2 : 1);
+        final cols = id == 'adsb.fi' ? 1 : (lonSpan > 16 ? 3 : (lonSpan > 7 ? 2 : 1));
+        final rows = id == 'adsb.fi' ? 1 : (latSpan > 14 ? 3 : (latSpan > 7 ? 2 : 1));
         if (cols == 1 && rows == 1) {
           final midLat = (bounds.lamin + bounds.lamax) / 2.0;
           final midLon = (bounds.lomin + bounds.lomax) / 2.0;
           final spanDeg = latSpan > lonSpan ? latSpan : lonSpan;
           final radiusNm = (spanDeg * 42).round().clamp(80, 250);
-          uris.add(Uri.parse(
-            'https://api.adsb.lol/v2/lat/${midLat.toStringAsFixed(2)}/lon/${midLon.toStringAsFixed(2)}/dist/$radiusNm',
-          ));
+          uris.add(buildSpatialUri(midLat, midLon, radiusNm));
         } else {
           for (var r = 0; r < rows; r++) {
             for (var c = 0; c < cols; c++) {
               final ptLat = (bounds.lamin + ((r + 0.5) / rows) * latSpan).clamp(-85.0, 85.0);
               final ptLon = (bounds.lomin + ((c + 0.5) / cols) * lonSpan).clamp(-180.0, 180.0);
-              uris.add(Uri.parse(
-                'https://api.adsb.lol/v2/lat/${ptLat.toStringAsFixed(2)}/lon/${ptLon.toStringAsFixed(2)}/dist/250',
-              ));
+              uris.add(buildSpatialUri(ptLat, ptLon, 250));
             }
           }
         }
       }
 
-      final batches = await Future.wait(uris.map(_fetchAdsbPoint));
+      var anyOk = false;
+      String? lastErr;
       final dedup = <String, AircraftState>{};
-      for (final batch in batches) {
-        for (final ac in batch) {
-          if (bounds != null &&
-              ac.latitude != null &&
-              ac.longitude != null &&
-              (ac.latitude! < bounds.lamin - 1.5 ||
-                  ac.latitude! > bounds.lamax + 1.5 ||
-                  ac.longitude! < bounds.lomin - 1.5 ||
-                  ac.longitude! > bounds.lomax + 1.5)) {
-            continue;
+      if (id == 'adsb.fi') {
+        for (var i = 0; i < uris.length; i++) {
+          if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 1050));
+          try {
+            final batch = await _fetchAdsbPoint(uris[i]);
+            anyOk = true;
+            for (final ac in batch) {
+              dedup[ac.icao24] = ac;
+            }
+          } catch (e) {
+            lastErr = e.toString();
           }
-          dedup[ac.icao24] = ac;
+        }
+      } else {
+        final batches = await Future.wait(uris.map((u) async {
+          try {
+            final res = await _fetchAdsbPoint(u);
+            anyOk = true;
+            return res;
+          } catch (e) {
+            lastErr = e.toString();
+            return const <AircraftState>[];
+          }
+        }));
+        for (final batch in batches) {
+          for (final ac in batch) {
+            dedup[ac.icao24] = ac;
+          }
         }
       }
-      return dedup.values.toList();
-    } catch (_) {
+
+      final latency = DateTime.now().difference(started).inMilliseconds;
+      if (!anyOk) {
+        _recordFailure(id, latencyMs: latency, error: lastErr ?? 'Upstream unavailable');
+        return const [];
+      }
+
+      final filtered = dedup.values.where((ac) {
+        if (bounds == null || ac.latitude == null || ac.longitude == null) return true;
+        return ac.latitude! >= bounds.lamin - 1.5 &&
+            ac.latitude! <= bounds.lamax + 1.5 &&
+            ac.longitude! >= bounds.lomin - 1.5 &&
+            ac.longitude! <= bounds.lomax + 1.5;
+      }).toList();
+      _recordSuccess(id, latencyMs: latency);
+      return filtered;
+    } catch (e) {
+      _recordFailure(
+        id,
+        latencyMs: DateTime.now().difference(started).inMilliseconds,
+        error: e.toString(),
+      );
       return const [];
     }
+  }
+
+  /// Checks health of OpenSky, Flightradar24 API, adsb.lol, adsb.fi, and adsb.one.
+  /// When [probe] is true, runs lightweight read-only probes (throttled to 10s).
+  Future<ProvidersHealthSnapshot> checkProvidersStatus({bool probe = false}) async {
+    final now = DateTime.now();
+    if (probe && (_lastProbeAt == null || now.difference(_lastProbeAt!).inSeconds >= 10)) {
+      _lastProbeAt = now;
+      const testBox = GeoBounds(lamin: 51.2, lomin: -0.7, lamax: 51.7, lomax: 0.2);
+      await Future.wait([
+        () async {
+          final started = DateTime.now();
+          try {
+            final uri = Uri.parse('$_apiBase/states/all').replace(queryParameters: {
+              'lamin': '51.2',
+              'lomin': '-0.7',
+              'lamax': '51.7',
+              'lomax': '0.2',
+            });
+            final resp = await _authedGet(uri);
+            if (resp.statusCode == 200) {
+              _recordSuccess(
+                'opensky',
+                status: 200,
+                latencyMs: DateTime.now().difference(started).inMilliseconds,
+                remaining: lastRemainingCredits,
+                setActive: true,
+              );
+            }
+          } catch (_) {
+            _recordFailure(
+              'opensky',
+              latencyMs: DateTime.now().difference(started).inMilliseconds,
+              error: 'OpenSky unreachable',
+            );
+          }
+        }(),
+        _fetchFlightradar24(bounds: testBox),
+        _fetchAdsbFamily('adsb.lol', bounds: testBox, maxHubs: 1),
+        _fetchAdsbFamily('adsb.fi', bounds: testBox, maxHubs: 1),
+        _fetchAdsbFamily('adsb.one', bounds: testBox, maxHubs: 1),
+      ]);
+      for (final id in _priorityOrder) {
+        if (_isConfigured(id) && _health[id]?.state == 'healthy') {
+          activeProvider = id;
+          lastSwitchReason =
+              id == 'opensky' ? 'OpenSky online and serving as primary' : 'Failover active: ${_health[id]!.name}';
+          break;
+        }
+      }
+    }
+
+    final list = _priorityOrder.map((id) {
+      final p = _health[id]!;
+      final configured = _isConfigured(id);
+      var effectiveState = p.state;
+      if (!configured) {
+        effectiveState = 'not_configured';
+      } else if (p.cooldownUntil != null &&
+          DateTime.now().isAfter(p.cooldownUntil!) &&
+          (p.state == 'cooldown' || p.state == 'rate_limited')) {
+        effectiveState = 'standby';
+      }
+      return ProviderHealthStatus(
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        configured: configured,
+        state: effectiveState,
+        lastStatus: p.lastStatus,
+        lastLatencyMs: p.lastLatencyMs,
+        lastCheckedAt: p.lastCheckedAt,
+        cooldownUntil: p.cooldownUntil != null && DateTime.now().isBefore(p.cooldownUntil!) ? p.cooldownUntil : null,
+        lastError: p.lastError,
+        remaining: p.remaining,
+      );
+    }).toList();
+
+    return ProvidersHealthSnapshot(
+      activeProvider: activeProvider,
+      failoverActive: activeProvider != 'opensky',
+      lastSwitchReason: lastSwitchReason,
+      checkedAt: DateTime.now(),
+      providers: list,
+    );
   }
 
   Future<StatesResult> fetchStates({GeoBounds? bounds, String? icao24}) async {
@@ -238,62 +729,121 @@ class OpenSkyService {
       params['lomax'] = bounds.lomax.toStringAsFixed(4);
     }
 
-    final uri = Uri.parse('$_apiBase/states/all').replace(queryParameters: params.isEmpty ? null : params);
-    final results = await Future.wait([
-      _authedGet(uri).then<http.Response?>((r) => r).catchError((_) => null),
-      _fetchAdsbLol(bounds: bounds, icao24: icao24),
-    ]);
-
-    final openSkyResp = results[0] as http.Response?;
-    final adsbList = results[1] as List<AircraftState>;
     final merged = <String, AircraftState>{};
-    int serverTime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    var serverTime = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    var openSkyOk = false;
 
-    if (openSkyResp != null && openSkyResp.statusCode == 200) {
-      final data = jsonDecode(openSkyResp.body) as Map<String, dynamic>;
-      serverTime = (data['time'] as num?)?.toInt() ?? serverTime;
-      final rawStates = (data['states'] as List<dynamic>?) ?? const [];
-      for (final row in rawStates.whereType<List<dynamic>>()) {
-        final s = AircraftState.fromVector(row);
-        if (s.latitude != null && s.longitude != null && s.icao24.isNotEmpty) {
-          merged[s.icao24] = s;
+    // 1. Primary: OpenSky Network (automatically retried as soon as cooldown expires)
+    if (!_isInCooldown('opensky')) {
+      final started = DateTime.now();
+      try {
+        final uri = Uri.parse('$_apiBase/states/all').replace(queryParameters: params.isEmpty ? null : params);
+        final openSkyResp = await _authedGet(uri);
+        if (openSkyResp.statusCode == 200) {
+          final data = jsonDecode(openSkyResp.body) as Map<String, dynamic>;
+          serverTime = (data['time'] as num?)?.toInt() ?? serverTime;
+          final rawStates = (data['states'] as List<dynamic>?) ?? const [];
+          for (final row in rawStates.whereType<List<dynamic>>()) {
+            final s = AircraftState.fromVector(row);
+            if (s.latitude != null && s.longitude != null && s.icao24.isNotEmpty) {
+              merged[s.icao24] = s;
+            }
+          }
+          openSkyOk = true;
+          _recordSuccess(
+            'opensky',
+            status: 200,
+            latencyMs: DateTime.now().difference(started).inMilliseconds,
+            remaining: lastRemainingCredits,
+            setActive: true,
+          );
+        }
+      } catch (_) {
+        _recordFailure(
+          'opensky',
+          latencyMs: DateTime.now().difference(started).inMilliseconds,
+          error: 'OpenSky unreachable',
+        );
+      }
+    }
+
+    var usedProvider = 'opensky';
+    var failoverUsed = false;
+
+    if (openSkyOk) {
+      // Opportunistically enrich reg/type metadata from healthy adsb.lol
+      if (!_isInCooldown('adsb.lol')) {
+        final adsbList = await _fetchAdsbFamily('adsb.lol', bounds: bounds, icao24: icao24);
+        for (final a in adsbList) {
+          final existing = merged[a.icao24];
+          if (existing != null) {
+            merged[a.icao24] = AircraftState(
+              icao24: existing.icao24,
+              callsign: a.callsign ?? existing.callsign,
+              originCountry: existing.originCountry != 'Unknown' ? existing.originCountry : a.originCountry,
+              timePosition: a.timePosition ?? existing.timePosition,
+              lastContact: a.lastContact > existing.lastContact ? a.lastContact : existing.lastContact,
+              longitude: a.longitude ?? existing.longitude,
+              latitude: a.latitude ?? existing.latitude,
+              baroAltitude: a.baroAltitude ?? existing.baroAltitude,
+              onGround: a.onGround,
+              velocity: a.velocity ?? existing.velocity,
+              trueTrack: a.trueTrack ?? existing.trueTrack,
+              verticalRate: a.verticalRate ?? existing.verticalRate,
+              geoAltitude: a.geoAltitude ?? existing.geoAltitude,
+              squawk: a.squawk ?? existing.squawk,
+              spi: a.spi,
+              positionSource: existing.positionSource,
+              registration: a.registration ?? existing.registration,
+              typeCode: a.typeCode ?? existing.typeCode,
+            );
+          } else {
+            merged[a.icao24] = a;
+          }
+        }
+      }
+    } else {
+      // 2. Failover chain: Flightradar24 API -> adsb.lol -> adsb.fi -> adsb.one
+      failoverUsed = true;
+      const backups = ['flightradar24', 'adsb.lol', 'adsb.fi', 'adsb.one'];
+      for (final id in backups) {
+        if (!_isConfigured(id) || _isInCooldown(id)) continue;
+        final list = id == 'flightradar24'
+            ? await _fetchFlightradar24(bounds: bounds, icao24: icao24)
+            : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24);
+        if (list.isNotEmpty) {
+          for (final a in list) {
+            merged[a.icao24] = a;
+          }
+          usedProvider = id;
+          activeProvider = id;
+          lastSwitchReason = 'OpenSky unavailable — switched to ${_health[id]?.name ?? id}';
+          break;
+        }
+      }
+
+      // Last-resort pass ignoring cooldowns if every non-cooling provider returned empty
+      if (merged.isEmpty) {
+        for (final id in backups) {
+          if (!_isConfigured(id) || !_isInCooldown(id)) continue;
+          final list = id == 'flightradar24'
+              ? await _fetchFlightradar24(bounds: bounds, icao24: icao24)
+              : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24);
+          if (list.isNotEmpty) {
+            for (final a in list) {
+              merged[a.icao24] = a;
+            }
+            usedProvider = id;
+            activeProvider = id;
+            lastSwitchReason = 'Recovered via ${_health[id]?.name ?? id}';
+            break;
+          }
         }
       }
     }
 
-    for (final a in adsbList) {
-      final existing = merged[a.icao24];
-      if (existing != null) {
-        merged[a.icao24] = AircraftState(
-          icao24: existing.icao24,
-          callsign: a.callsign ?? existing.callsign,
-          originCountry: existing.originCountry != 'Unknown' ? existing.originCountry : a.originCountry,
-          timePosition: a.timePosition ?? existing.timePosition,
-          lastContact: a.lastContact > existing.lastContact ? a.lastContact : existing.lastContact,
-          longitude: a.longitude ?? existing.longitude,
-          latitude: a.latitude ?? existing.latitude,
-          baroAltitude: a.baroAltitude ?? existing.baroAltitude,
-          onGround: a.onGround,
-          velocity: a.velocity ?? existing.velocity,
-          trueTrack: a.trueTrack ?? existing.trueTrack,
-          verticalRate: a.verticalRate ?? existing.verticalRate,
-          geoAltitude: a.geoAltitude ?? existing.geoAltitude,
-          squawk: a.squawk ?? existing.squawk,
-          spi: a.spi,
-          positionSource: existing.positionSource,
-          registration: a.registration ?? existing.registration,
-          typeCode: a.typeCode ?? existing.typeCode,
-        );
-      } else {
-        merged[a.icao24] = a;
-      }
-    }
-
     if (merged.isEmpty) {
-      if (openSkyResp?.statusCode == 429) {
-        throw Exception('OpenSky API credit limit reached. Please wait a moment.');
-      }
-      throw Exception('Unable to fetch live ADS-B traffic right now.');
+      throw Exception('OpenSky and all backup flight feeds are temporarily unavailable.');
     }
 
     final parsed = merged.values.toList()
@@ -324,10 +874,13 @@ class OpenSkyService {
       states: capped,
       remainingCredits: lastRemainingCredits,
       authMode: authMode,
+      activeProvider: usedProvider,
+      failoverUsed: failoverUsed,
     );
   }
 
   Future<List<TrackWaypoint>> fetchTrack(String icao24, {int time = 0}) async {
+    if (_isInCooldown('opensky')) return const [];
     final uri = Uri.parse('$_apiBase/tracks/all').replace(queryParameters: {
       'icao24': icao24.toLowerCase(),
       'time': '$time',
@@ -344,6 +897,7 @@ class OpenSkyService {
   }
 
   Future<List<OpenSkyFlight>> fetchAircraftFlights(String icao24) async {
+    if (_isInCooldown('opensky')) return const [];
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final begin = now - 172800; // Past 2 days
     final uri = Uri.parse('$_apiBase/flights/aircraft').replace(queryParameters: {
@@ -366,6 +920,7 @@ class OpenSkyService {
     required String airportIcao,
     required bool arrivals,
   }) async {
+    if (_isInCooldown('opensky')) return const [];
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final ep = arrivals ? 'arrival' : 'departure';
 

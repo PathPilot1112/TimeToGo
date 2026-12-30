@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { airportDb } from './server/airportDb.ts';
 import { enrichRouteEndpoint } from './server/routeEnricher.ts';
+import { flightProviderManager } from './server/flightProviders.ts';
 import { detectSpecialLivery, SPECIAL_LIVERY_ICAOS } from './src/lib/specialLiveries.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -246,6 +247,12 @@ async function fetchOpenSky(
   }
 
   if (resp.status === 429) {
+    flightProviderManager.recordFailure('opensky', {
+      status: 429,
+      remaining,
+      retryAfterSec: retryAfter,
+      error: 'Rate limit reached (HTTP 429)',
+    });
     return {
       status: 429,
       data: null,
@@ -253,11 +260,19 @@ async function fetchOpenSky(
       retryAfter,
       cached: false,
       authMode: token ? 'oauth2' : 'anonymous',
-      error: 'OpenSky API rate limit reached. Showing cached results if available.',
+      error: 'OpenSky API rate limit reached. Automatically switching to backup flight feeds.',
     };
   }
 
   if (!resp.ok) {
+    if (resp.status >= 500 || resp.status === 401 || resp.status === 403) {
+      flightProviderManager.recordFailure('opensky', {
+        status: resp.status,
+        remaining,
+        retryAfterSec: retryAfter,
+        error: `HTTP ${resp.status}`,
+      });
+    }
     return {
       status: resp.status,
       data: null,
@@ -333,24 +348,72 @@ async function startServer() {
     next();
   });
 
-  // 1. OpenSky status (never exposes secrets)
-  app.get('/api/opensky/status', async (_req: Request, res: Response) => {
+  // Helper to run a lightweight OpenSky health probe (strictly allowlisted URL)
+  const probeOpenSkyHealth = async () => {
+    const token = await getAccessToken(false);
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+      const resp = await fetch(
+        `${OPENSKY_API_BASE}/states/all?lamin=51.2&lomin=-0.7&lamax=51.7&lomax=0.2`,
+        {
+          method: 'GET',
+          headers,
+          signal: AbortSignal.timeout(6000),
+        }
+      );
+      const { remaining, retryAfter } = parseRateLimitHeaders(resp.headers);
+      return {
+        status: resp.status,
+        remaining,
+        retryAfter,
+        error: resp.ok ? undefined : `HTTP ${resp.status}`,
+      };
+    } catch (err) {
+      return {
+        status: 503,
+        remaining: lastRateLimit.remaining,
+        retryAfter: null,
+        error: err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+          ? 'Request timed out'
+          : 'OpenSky unreachable',
+      };
+    }
+  };
+
+  // 1. OpenSky status (never exposes secrets) + failover summary
+  app.get('/api/opensky/status', async (req: Request, res: Response) => {
     const creds = loadOpenSkyCredentials();
     let authMode: 'oauth2' | 'anonymous' = 'anonymous';
     if (creds) {
       const token = await getAccessToken(false);
       if (token) authMode = 'oauth2';
     }
+    const probe = req.query.probe === '1' || req.query.probe === 'true';
+    const snapshot = await flightProviderManager.getStatusSnapshot(probe, probeOpenSkyHealth);
+    const osEntry = snapshot.providers.find((p) => p.id === 'opensky');
     res.json({
       configured: Boolean(creds),
       authMode,
-      remaining: lastRateLimit.remaining,
-      retryAfter: lastRateLimit.retryAfter,
+      remaining: osEntry?.remaining ?? lastRateLimit.remaining,
+      retryAfter: osEntry?.retryAfterSec ?? lastRateLimit.retryAfter,
       serverTime: Math.floor(Date.now() / 1000),
+      state: osEntry?.state ?? 'standby',
+      activeProvider: snapshot.activeProvider,
+      failoverActive: snapshot.failoverActive,
+      lastSwitchReason: snapshot.lastSwitchReason,
+      providers: snapshot.providers,
     });
   });
 
-  // 2. Live aircraft states: GET /states/all
+  // 1b. Dedicated multi-provider health & failover status route (supports ?probe=1, never exposes secrets)
+  app.get('/api/providers/status', async (req: Request, res: Response) => {
+    const probe = req.query.probe === '1' || req.query.probe === 'true';
+    const snapshot = await flightProviderManager.getStatusSnapshot(probe, probeOpenSkyHealth);
+    res.json(snapshot);
+  });
+
+  // 2. Live aircraft states: OpenSky primary -> Flightradar24 API -> adsb.lol -> adsb.fi -> adsb.one
   app.get('/api/opensky/states', async (req: Request, res: Response) => {
     try {
       const params = new URLSearchParams();
@@ -386,208 +449,39 @@ async function startServer() {
       const boxMaxLat = hasBbox ? clampLat(Math.max(lamin!, lamax!)) : 90;
       const boxMinLon = hasBbox ? clampLon(Math.min(lomin!, lomax!)) : -180;
       const boxMaxLon = hasBbox ? clampLon(Math.max(lomin!, lomax!)) : 180;
+      const bbox = hasBbox
+        ? { lamin: boxMinLat, lomin: boxMinLon, lamax: boxMaxLat, lomax: boxMaxLon }
+        : null;
 
-      const mapAdsbLol = (rows: Array<Record<string, unknown>>) => {
-        const nowSec = Math.floor(Date.now() / 1000);
-        const out = [];
-        for (const a of rows) {
-          const lat = typeof a.lat === 'number' ? a.lat : null;
-          const lon = typeof a.lon === 'number' ? a.lon : null;
-          const hex = typeof a.hex === 'string' ? a.hex.trim().toLowerCase() : '';
-          if (lat === null || lon === null || !hex) continue;
-          const altRaw = a.alt_baro;
-          const onGround = altRaw === 'ground';
-          const baroAltM = typeof altRaw === 'number' ? altRaw * 0.3048 : null;
-          const geomAltM = typeof a.alt_geom === 'number' ? a.alt_geom * 0.3048 : null;
-          const gsMs = typeof a.gs === 'number' ? a.gs * 0.514444 : null;
-          const vRateMs = typeof a.baro_rate === 'number' ? a.baro_rate / 196.85 : null;
-          const callsign = typeof a.flight === 'string' ? a.flight.trim() || null : null;
-          const reg = typeof a.r === 'string' ? a.r.trim() || null : null;
-          const typeCode = typeof a.t === 'string' ? a.t.trim().toUpperCase() || null : null;
-          const seenPos = typeof a.seen_pos === 'number' ? a.seen_pos : 0;
-          out.push({
-            icao24: hex,
-            callsign,
-            origin_country: typeof a.ownOp === 'string' && a.ownOp.trim() ? a.ownOp.trim() : 'ADS-B',
-            time_position: Math.max(0, Math.round(nowSec - seenPos)),
-            last_contact: Math.max(0, Math.round(nowSec - (typeof a.seen === 'number' ? a.seen : seenPos))),
-            longitude: lon,
-            latitude: lat,
-            baro_altitude: baroAltM,
-            on_ground: onGround,
-            velocity: gsMs,
-            true_track: typeof a.track === 'number' ? a.track : null,
-            vertical_rate: vRateMs,
-            geo_altitude: geomAltM,
-            squawk: typeof a.squawk === 'string' ? a.squawk : null,
-            spi: Boolean(a.spi),
-            position_source: 0,
-            registration: reg,
-            typeCode,
-            source: 'adsb.lol' as const,
-          });
-        }
-        return out;
-      };
+      const result = await flightProviderManager.fetchStatesWithFailover({
+        bbox,
+        icao24: icao24 || null,
+        fetchOpenSkyStates: () =>
+          fetchOpenSky('/states/all', params, isGlobal ? 25000 : 12000, false).catch(() => ({
+            status: 502,
+            data: null,
+            remaining: null,
+            retryAfter: null,
+            cached: false,
+            authMode: 'anonymous' as const,
+            error: 'OpenSky unreachable.',
+          })),
+        normalizeOpenSkyRow: normalizeStateVector,
+      });
 
-      const fetchAdsbPoint = async (lat: number, lon: number, radiusNm: number) => {
-        const url = `https://api.adsb.lol/v2/lat/${lat.toFixed(2)}/lon/${lon.toFixed(2)}/dist/${radiusNm}`;
-        const hit = getCached(`adsb:${lat.toFixed(1)},${lon.toFixed(1)},${radiusNm}`);
-        if (hit) {
-          return hit.data as ReturnType<typeof mapAdsbLol>;
-        }
-        const r = await fetch(url, {
-          headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)' },
-          signal: AbortSignal.timeout(6500),
-        });
-        if (!r.ok) return [];
-        const j = (await r.json()) as { ac?: Array<Record<string, unknown>> };
-        const mapped = mapAdsbLol(j.ac ?? []);
-        setCached(`adsb:${lat.toFixed(1)},${lon.toFixed(1)},${radiusNm}`, mapped, 8000, null, null);
-        return mapped;
-      };
-
-      // Query dense keyless ADSB.lol using single circle, tiled grid for wide viewports, or global hubs
-      const fetchAdsbLol = async () => {
-        try {
-          if (icao24) {
-            const r = await fetch(`https://api.adsb.lol/v2/hex/${icao24}`, {
-              headers: { Accept: 'application/json', 'User-Agent': 'TimeToGo-FlightTracker/1.0 (+https://timetogo.app)' },
-              signal: AbortSignal.timeout(5500),
-            });
-            if (!r.ok) return [];
-            const j = (await r.json()) as { ac?: Array<Record<string, unknown>> };
-            return mapAdsbLol(j.ac ?? []);
-          }
-
-          const points: Array<{ lat: number; lon: number; radiusNm: number }> = [];
-          if (!hasBbox) {
-            // Global aviation corridors ensure full worldwide sky density even if OpenSky returns 429
-            const globalHubs: Array<[number, number]> = [
-              [40.6, -73.8], // US Northeast
-              [33.9, -118.4], // US West
-              [41.9, -87.9], // US Midwest
-              [51.4, -0.4], // UK / Channel
-              [49.0, 10.5], // Central Europe
-              [25.2, 55.3], // Middle East
-              [28.5, 77.2], // North India
-              [13.0, 77.6], // South India
-              [1.35, 103.9], // Southeast Asia
-              [35.6, 139.7], // East Asia / Japan
-              [-23.4, -46.5], // South America
-              [-33.9, 151.1], // Australia
-            ];
-            for (const [lat, lon] of globalHubs) {
-              points.push({ lat, lon, radiusNm: 250 });
-            }
-          } else {
-            const latSpan = boxMaxLat - boxMinLat;
-            const lonSpan = boxMaxLon - boxMinLon;
-            const cols = lonSpan > 16 ? 3 : lonSpan > 7 ? 2 : 1;
-            const rows = latSpan > 14 ? 3 : latSpan > 7 ? 2 : 1;
-            if (cols === 1 && rows === 1) {
-              const midLat = clampLat((boxMinLat + boxMaxLat) / 2);
-              const midLon = clampLon((boxMinLon + boxMaxLon) / 2);
-              const spanDeg = Math.max(latSpan, lonSpan);
-              const radiusNm = Math.max(80, Math.min(250, Math.round(spanDeg * 42)));
-              points.push({ lat: midLat, lon: midLon, radiusNm });
-            } else {
-              for (let r = 0; r < rows; r++) {
-                for (let c = 0; c < cols; c++) {
-                  const ptLat = clampLat(boxMinLat + ((r + 0.5) / rows) * latSpan);
-                  const ptLon = clampLon(boxMinLon + ((c + 0.5) / cols) * lonSpan);
-                  points.push({ lat: ptLat, lon: ptLon, radiusNm: 250 });
-                }
-              }
-            }
-          }
-
-          const settled = await Promise.allSettled(
-            points.map((p) => fetchAdsbPoint(p.lat, p.lon, p.radiusNm))
-          );
-          const dedup = new Map<string, ReturnType<typeof mapAdsbLol>[number]>();
-          for (const resItem of settled) {
-            if (resItem.status !== 'fulfilled') continue;
-            for (const ac of resItem.value) {
-              if (
-                hasBbox &&
-                (ac.latitude < boxMinLat - 1.5 ||
-                  ac.latitude > boxMaxLat + 1.5 ||
-                  ac.longitude < boxMinLon - 1.5 ||
-                  ac.longitude > boxMaxLon + 1.5)
-              ) {
-                continue;
-              }
-              dedup.set(ac.icao24, ac);
-            }
-          }
-          return Array.from(dedup.values());
-        } catch {
-          return [];
-        }
-      };
-
-      const [openSkyResult, adsbList] = await Promise.all([
-        fetchOpenSky('/states/all', params, isGlobal ? 25000 : 12000, false).catch(() => ({
-          status: 502,
-          data: null,
-          remaining: null,
-          retryAfter: null,
-          cached: false,
-          authMode: 'anonymous' as const,
-          error: 'OpenSky unreachable.',
-        })),
-        fetchAdsbLol(),
-      ]);
-
-      const merged = new Map<string, ReturnType<typeof normalizeStateVector> & { registration?: string | null; typeCode?: string | null; source?: 'opensky' | 'adsb.lol' }>();
-
-      if (openSkyResult.status === 200 && openSkyResult.data) {
-        const rawPayload = openSkyResult.data as { states?: unknown[][] | null };
-        const allStates = Array.isArray(rawPayload.states) ? rawPayload.states : [];
-        for (const row of allStates) {
-          const s = normalizeStateVector(row);
-          if (s.latitude !== null && s.longitude !== null && s.icao24) {
-            merged.set(s.icao24, { ...s, source: 'opensky' });
-          }
-        }
-      }
-
-      if (Array.isArray(adsbList)) {
-        for (const a of adsbList) {
-          const existing = merged.get(a.icao24);
-          if (existing) {
-            // Keep OpenSky country name if present, enrich with live ADSB.lol reg/type/fresh pos
-            merged.set(a.icao24, {
-              ...existing,
-              callsign: a.callsign || existing.callsign,
-              registration: a.registration || existing.registration,
-              typeCode: a.typeCode || existing.typeCode,
-              latitude: a.latitude,
-              longitude: a.longitude,
-              baro_altitude: a.baro_altitude ?? existing.baro_altitude,
-              on_ground: a.on_ground,
-              velocity: a.velocity ?? existing.velocity,
-              true_track: a.true_track ?? existing.true_track,
-              last_contact: Math.max(a.last_contact, existing.last_contact),
-            });
-          } else {
-            merged.set(a.icao24, a);
-          }
-        }
-      }
-
-      if (merged.size === 0 && openSkyResult.status !== 200) {
-        res.status(openSkyResult.status >= 400 && openSkyResult.status < 600 ? openSkyResult.status : 502).json({
-          error: openSkyResult.error ?? 'Failed to fetch live aircraft states.',
-          remaining: openSkyResult.remaining,
-          retryAfter: openSkyResult.retryAfter,
-          authMode: openSkyResult.authMode,
+      if (result.states.length === 0 && result.httpStatus !== 200) {
+        res.status(result.httpStatus).json({
+          error: result.error ?? 'Failed to fetch live aircraft states.',
+          remaining: result.remaining,
+          retryAfter: result.retryAfter,
+          authMode: result.authMode,
+          activeProvider: result.activeProvider,
+          failoverUsed: result.failoverUsed,
         });
         return;
       }
 
-      const validStates = Array.from(merged.values());
+      const validStates = result.states;
       const maxStates = isGlobal ? 3500 : 4000;
       const truncated = validStates.length > maxStates;
       const states = truncated
@@ -615,17 +509,18 @@ async function startServer() {
             .slice(0, maxStates)
         : validStates;
 
-      const rawTime = (openSkyResult.data as { time?: number } | null)?.time;
       res.json({
-        time: typeof rawTime === 'number' ? rawTime : Math.floor(Date.now() / 1000),
+        time: result.serverTime,
         total: validStates.length,
         truncated,
         states,
         meta: {
-          remaining: openSkyResult.remaining,
-          retryAfter: openSkyResult.retryAfter,
-          cached: openSkyResult.cached,
-          authMode: openSkyResult.authMode,
+          remaining: result.remaining,
+          retryAfter: result.retryAfter,
+          cached: result.cached,
+          authMode: result.authMode,
+          activeProvider: result.activeProvider,
+          failoverUsed: result.failoverUsed,
         },
       });
     } catch {
