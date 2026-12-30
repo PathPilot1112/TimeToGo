@@ -455,7 +455,7 @@ class OpenSkyService {
     try {
       var anyOk = false;
       var lastStatus = 0;
-      String? retryAfter;
+      int? retryAfter;
       final dedup = <String, AircraftState>{};
       final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
