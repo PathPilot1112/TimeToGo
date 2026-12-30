@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import '../core/rendering/mesh_3d_engine.dart';
 import '../data/top_airports_3d.dart';
 import '../models/models.dart';
 import '../services/opensky_service.dart';
@@ -363,7 +364,7 @@ class _Airports3DScreenState extends State<Airports3DScreen>
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF23272E).withOpacity(0.92),
+                      color: const Color(0xFF23272E).withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: Colors.white24),
                     ),
@@ -395,7 +396,7 @@ class _Airports3DScreenState extends State<Airports3DScreen>
                       child: Container(
                         padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF23272E).withOpacity(0.94),
+                          color: const Color(0xFF23272E).withValues(alpha: 0.94),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: Colors.white24),
                         ),
@@ -457,9 +458,9 @@ class _Airports3DScreenState extends State<Airports3DScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF23272E).withOpacity(0.96),
+                        color: const Color(0xFF23272E).withValues(alpha: 0.96),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.amberAccent.withOpacity(0.8)),
+                        border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.8)),
                       ),
                       child: Row(
                         children: [
@@ -762,6 +763,8 @@ class _Airport3DPainter extends CustomPainter {
   final double zoom;
   final double radarAngle;
 
+  static final Map<String, _StaticAirportCacheEntry> _staticCache = {};
+
   _Airport3DPainter({
     required this.airport,
     required this.flights,
@@ -781,8 +784,8 @@ class _Airport3DPainter extends CustomPainter {
     final rx = x * cy - z * sy;
     final rz = x * sy + z * cy;
     final ry = y * cp - rz * sp;
-    final depth = y * sp + rz * cp + 110;
-    final persp = 95 / depth.clamp(25.0, 260.0);
+    final depth = y * sp + rz * cp + 110.0;
+    final persp = 95.0 / depth.clamp(25.0, 260.0);
 
     return Offset(
       size.width / 2 + rx * scale * persp,
@@ -799,46 +802,6 @@ class _Airport3DPainter extends CustomPainter {
     p.close();
     canvas.drawPath(p, fill);
     if (stroke != null) canvas.drawPath(p, stroke);
-  }
-
-  void _drawBox(
-    Canvas canvas,
-    Size size,
-    double scale,
-    double cx,
-    double cy,
-    double cz,
-    double w,
-    double h,
-    double d,
-    Color topColor,
-    Color sideColor,
-    Color frontColor,
-  ) {
-    final hw = w / 2;
-    final hd = d / 2;
-    final b0 = _project(cx - hw, cy, cz - hd, size, scale);
-    final b1 = _project(cx + hw, cy, cz - hd, size, scale);
-    final b2 = _project(cx + hw, cy, cz + hd, size, scale);
-    final b3 = _project(cx - hw, cy, cz + hd, size, scale);
-    final t0 = _project(cx - hw, cy + h, cz - hd, size, scale);
-    final t1 = _project(cx + hw, cy + h, cz - hd, size, scale);
-    final t2 = _project(cx + hw, cy + h, cz + hd, size, scale);
-    final t3 = _project(cx - hw, cy + h, cz + hd, size, scale);
-
-    _drawPoly(canvas, [b0, b1, t1, t0], Paint()..color = sideColor);
-    _drawPoly(canvas, [b1, b2, t2, t1], Paint()..color = frontColor);
-    _drawPoly(canvas, [b2, b3, t3, t2], Paint()..color = sideColor);
-    _drawPoly(canvas, [b3, b0, t0, t3], Paint()..color = frontColor);
-    _drawPoly(
-      canvas,
-      [t0, t1, t2, t3],
-      Paint()..color = topColor,
-      Paint()
-        ..color = Colors.white.withOpacity(0.18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8,
-    );
   }
 
   Offset _rotPt(double cx, double cy, double cz, double lx, double lz, double rotY, Size size, double scale) {
@@ -872,48 +835,7 @@ class _Airport3DPainter extends CustomPainter {
       ],
       Paint()..color = color,
       Paint()
-        ..color = Colors.white.withOpacity(0.12)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.8,
-    );
-  }
-
-  void _drawRotBox(
-    Canvas canvas,
-    Size size,
-    double scale,
-    double cx,
-    double cy,
-    double cz,
-    double w,
-    double h,
-    double d,
-    Color topColor,
-    Color sideColor,
-    Color frontColor, {
-    double rotY = 0,
-  }) {
-    final hw = w / 2;
-    final hd = d / 2;
-    final b0 = _rotPt(cx, cy, cz, -hw, -hd, rotY, size, scale);
-    final b1 = _rotPt(cx, cy, cz, hw, -hd, rotY, size, scale);
-    final b2 = _rotPt(cx, cy, cz, hw, hd, rotY, size, scale);
-    final b3 = _rotPt(cx, cy, cz, -hw, hd, rotY, size, scale);
-    final t0 = _rotPt(cx, cy + h, cz, -hw, -hd, rotY, size, scale);
-    final t1 = _rotPt(cx, cy + h, cz, hw, -hd, rotY, size, scale);
-    final t2 = _rotPt(cx, cy + h, cz, hw, hd, rotY, size, scale);
-    final t3 = _rotPt(cx, cy + h, cz, -hw, hd, rotY, size, scale);
-
-    _drawPoly(canvas, [b0, b1, t1, t0], Paint()..color = sideColor);
-    _drawPoly(canvas, [b1, b2, t2, t1], Paint()..color = frontColor);
-    _drawPoly(canvas, [b2, b3, t3, t2], Paint()..color = sideColor);
-    _drawPoly(canvas, [b3, b0, t0, t3], Paint()..color = frontColor);
-    _drawPoly(
-      canvas,
-      [t0, t1, t2, t3],
-      Paint()..color = topColor,
-      Paint()
-        ..color = Colors.white.withOpacity(0.18)
+        ..color = Colors.white.withValues(alpha: 0.12)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.8,
     );
@@ -946,136 +868,477 @@ class _Airport3DPainter extends CustomPainter {
       Rect.fromCenter(center: pos, width: tp.width + 7, height: tp.height + 3),
       const Radius.circular(5),
     );
-    canvas.drawRRect(rect, Paint()..color = const Color(0xFF1F242B).withOpacity(0.86));
+    canvas.drawRRect(rect, Paint()..color = const Color(0xFF1F242B).withValues(alpha: 0.86));
     canvas.drawRRect(
       rect,
       Paint()
-        ..color = const Color(0xFFE5E7EB).withOpacity(0.55)
+        ..color = const Color(0xFFE5E7EB).withValues(alpha: 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.7,
     );
     tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
   }
 
-  void _drawGateAircraft(
-    Canvas canvas,
-    Size size,
-    double scale, {
-    required double x,
-    required double z,
-    required double headingRad,
-    required HubLiverySpec livery,
-    required double bx,
-    required double bz,
-    double groupRotY = 0,
-  }) {
-    final c = math.cos(groupRotY);
-    final s = math.sin(groupRotY);
-    final wx = x * c + z * s;
-    final wz = -x * s + z * c;
-    final wbx = bx * c + bz * s;
-    final wbz = -bx * s + bz * c;
-
-    canvas.drawLine(
-      _project(wbx, 0.85, wbz, size, scale),
-      _project(wx, 0.72, wz, size, scale),
-      Paint()
-        ..color = const Color(0xFFCBD5E1)
-        ..strokeWidth = 2.2,
-    );
-    _draw3DPlane(
-      canvas,
-      size,
-      scale,
-      x: wx,
-      y: 0.06,
-      z: wz,
-      headingRad: headingRad - groupRotY,
-      fuselage: livery.fuselage,
-      tail: livery.tail,
-      stripe: livery.stripe,
-      spec: livery.spec,
-      scaleMul: 0.86,
-      showGear: true,
-    );
-  }
-
-  void _drawHorseshoeArc(
-    Canvas canvas,
-    Size size,
-    double scale, {
-    required double cx,
-    required double cz,
-    required double radius,
-    required double thickness,
-    required double height,
-    required double startAngle,
-    required double sweepAngle,
-    int segments = 12,
-    Color topColor = const Color(0xFFE2E8F0),
-    Color sideColor = const Color(0xFF6B7280),
-  }) {
-    final rIn = radius - thickness / 2;
-    final rOut = radius + thickness / 2;
-    for (int i = 0; i < segments; i++) {
-      final a0 = startAngle + (i / segments) * sweepAngle;
-      final a1 = startAngle + ((i + 1) / segments) * sweepAngle;
-      final c0 = math.cos(a0), s0 = math.sin(a0);
-      final c1 = math.cos(a1), s1 = math.sin(a1);
-      final bIn0 = _project(cx + c0 * rIn, 0, cz + s0 * rIn, size, scale);
-      final bIn1 = _project(cx + c1 * rIn, 0, cz + s1 * rIn, size, scale);
-      final bOut0 = _project(cx + c0 * rOut, 0, cz + s0 * rOut, size, scale);
-      final bOut1 = _project(cx + c1 * rOut, 0, cz + s1 * rOut, size, scale);
-      final tIn0 = _project(cx + c0 * rIn, height, cz + s0 * rIn, size, scale);
-      final tIn1 = _project(cx + c1 * rIn, height, cz + s1 * rIn, size, scale);
-      final tOut0 = _project(cx + c0 * rOut, height, cz + s0 * rOut, size, scale);
-      final tOut1 = _project(cx + c1 * rOut, height, cz + s1 * rOut, size, scale);
-      _drawPoly(canvas, [bOut0, bOut1, tOut1, tOut0], Paint()..color = sideColor);
-      _drawPoly(canvas, [bIn0, bIn1, tIn1, tIn0], Paint()..color = const Color(0xFF374151));
-      _drawPoly(canvas, [tIn0, tOut0, tOut1, tIn1], Paint()..color = topColor);
+  static _StaticAirportCacheEntry _getOrBuildStatic(TopAirport3D airport) {
+    final existing = _staticCache[airport.icao];
+    if (existing != null) return existing;
+    if (_staticCache.length > 16) {
+      _staticCache.remove(_staticCache.keys.first);
     }
-  }
 
-  void _draw3DPlane(
-    Canvas canvas,
-    Size size,
-    double scale, {
-    required double x,
-    required double y,
-    required double z,
-    required double headingRad,
-    required Color fuselage,
-    required Color tail,
-    required Color stripe,
-    required AircraftSpec3D spec,
-    bool selected = false,
-    double scaleMul = 1.0,
-    bool showGear = false,
-  }) {
-    _paintDetailedAircraft(
-      canvas,
-      (lx, ly, lz) {
-        final ch = math.cos(headingRad);
-        final sh = math.sin(headingRad);
-        return _project(x + lx * ch - lz * sh, y + ly, z + lx * sh + lz * ch, size, scale);
-      },
-      spec: spec,
-      fuselage: fuselage,
-      tail: tail,
-      stripe: stripe,
-      selected: selected,
-      uPerM: 0.056 * scaleMul,
-      zoomFactor: zoom * scaleMul,
-      drawGroundShadow: y < 1.2,
-      shadowCenter: () => _project(x, 0.04, z, size, scale),
-      showGear: showGear,
+    final mesh = Mesh3D();
+    final labels = <_TerminalLabelSpec>[];
+    final aprons = <_ApronSpec>[];
+    final fleet = airport.parkedFleet;
+
+    const cTop = Color(0xFFE2E8F0);
+    const cSide = Color(0xFF94A3B8);
+    const cGlass = Color(0xFF334155);
+    const cDark = Color(0xFF1F242B);
+    const cRoofTrim = Color(0xFFCBD5E1);
+    const cBridge = Color(0xFFE2E8F0);
+
+    void addTerminalBox(
+      double cx,
+      double cz,
+      double w,
+      double h,
+      double d, {
+      Color top = cTop,
+      Color side = cSide,
+      Color front = cGlass,
+      double rotY = 0,
+      bool arched = false,
+    }) {
+      mesh.addBox(cx, h * 0.5, cz, w, h, d, top, topColor: top, sideColor: side, frontColor: front, rotY: rotY);
+      // Recessed roof penthouse/curb trim for real depth
+      if (w > 2.2 && d > 1.6 && h > 1.3) {
+        mesh.addBox(
+          cx,
+          h + 0.08,
+          cz,
+          w * 0.90,
+          0.16,
+          d * 0.86,
+          cRoofTrim,
+          topColor: top,
+          sideColor: side,
+          frontColor: side,
+          rotY: rotY,
+        );
+      }
+      if (arched) {
+        mesh.addBox(
+          cx,
+          h + 0.24,
+          cz,
+          w * 0.65,
+          0.24,
+          d * 0.55,
+          const Color(0xFFF8FAFC),
+          topColor: const Color(0xFFF8FAFC),
+          sideColor: cRoofTrim,
+          frontColor: cRoofTrim,
+          rotY: rotY,
+        );
+      }
+    }
+
+    void addHorseshoeMesh({
+      required double cx,
+      required double cz,
+      required double radius,
+      required double thickness,
+      required double height,
+      required double startAngle,
+      required double sweepAngle,
+      int segments = 14,
+      Color topColor = cTop,
+      Color sideColor = const Color(0xFF6B7280),
+      Color frontColor = cGlass,
+    }) {
+      final chordLen = (radius * sweepAngle.abs() / segments) * 1.10;
+      for (int i = 0; i < segments; i++) {
+        final a = startAngle + ((i + 0.5) / segments) * sweepAngle;
+        final sx = cx + math.cos(a) * radius;
+        final sz = cz + math.sin(a) * radius;
+        // Tangent direction in XZ: (-sin a, cos a) -> rotateY by +a aligns +X radial, +Z tangent
+        mesh.addBox(
+          sx,
+          height * 0.5,
+          sz,
+          thickness,
+          height,
+          chordLen,
+          topColor,
+          topColor: topColor,
+          sideColor: sideColor,
+          frontColor: frontColor,
+          rotY: a,
+        );
+      }
+    }
+
+    void addGateFleet(int idx, double x, double z, double hdg, double bx, double bz, {double groupRotY = 0}) {
+      if (idx >= fleet.length) return;
+      final c = math.cos(groupRotY);
+      final s = math.sin(groupRotY);
+      final wx = x * c + z * s;
+      final wz = -x * s + z * c;
+      final wbx = bx * c + bz * s;
+      final wbz = -bx * s + bz * c;
+
+      // 3D jetway boarding bridge + rotunda pier
+      final dx = wx - wbx;
+      final dz = wz - wbz;
+      final bLen = math.max(0.4, math.sqrt(dx * dx + dz * dz) * 0.72);
+      final bYaw = -math.atan2(dx, dz);
+      mesh.addCylinderY(wbx, 0.55, wbz, 0.16, 0.18, 1.10, cSide, segs: 8);
+      mesh.addBox(
+        (wbx + wx) * 0.5,
+        0.78,
+        (wbz + wz) * 0.5,
+        0.22,
+        0.22,
+        bLen,
+        cBridge,
+        topColor: cBridge,
+        sideColor: cSide,
+        frontColor: cGlass,
+        rotY: bYaw,
+      );
+
+      final livery = fleet[idx];
+      final acMesh = AircraftMeshBuilder.getCached(
+        spec: livery.spec,
+        fuselageColor: livery.fuselage,
+        tailColor: livery.tail,
+        stripeColor: livery.stripe,
+        bellyColor: livery.belly,
+        engineColor: livery.engine,
+        engineCollar: livery.engineCollar,
+        upperFuselage: livery.upperFuselage,
+        unitScale: 0.048,
+        showGear: true,
+        detail: MeshDetail.medium,
+      );
+      mesh.addMesh(
+        acMesh,
+        offset: V3(wx, 0.04, wz),
+        rotY: hdg - groupRotY,
+      );
+    }
+
+    if (airport.icao == 'RJTT') {
+      // Tokyo Bay seawall retaining embankment
+      mesh.addBox(0, 0.275, -26, 62, 0.55, 1.0, cGlass,
+          topColor: const Color(0xFF64748B),
+          sideColor: const Color(0xFF475569),
+          frontColor: const Color(0xFF334155));
+    }
+
+    double towerX = 0.0;
+    double towerZ = 0.0;
+    double towerH = 9.0;
+
+    if (airport.icao == 'KATL') {
+      aprons.add(const _ApronSpec(0, 0, 26.0, 17.5));
+      mesh.addBox(0, 0.45, 0, 23.0, 0.9, 1.8, cDark, topColor: cDark, sideColor: cGlass, frontColor: cDark);
+      addTerminalBox(-10.6, 0, 2.6, 2.3, 8.6);
+      labels.add(const _TerminalLabelSpec(-10.6, 3.6, 0, 'DOM·T'));
+      const xs = [-6.8, -3.2, 0.4, 4.0, 7.6];
+      const names = ['A', 'B', 'C', 'D', 'E'];
+      for (int i = 0; i < xs.length; i++) {
+        addTerminalBox(xs[i], 0, 1.6, 1.9, 11.4);
+        labels.add(_TerminalLabelSpec(xs[i], 3.0, 0, names[i]));
+      }
+      addTerminalBox(11.2, 0, 2.8, 2.35, 8.2);
+      labels.add(const _TerminalLabelSpec(11.2, 3.6, 0, 'INTL·F'));
+      addGateFleet(0, -5.0, -4.6, -math.pi / 2, -6.0, -4.6);
+      addGateFleet(1, 2.2, 4.6, math.pi / 2, 1.2, 4.6);
+      addGateFleet(2, 5.8, -4.6, -math.pi / 2, 4.8, -4.6);
+      addGateFleet(3, 9.4, 4.4, math.pi / 2, 8.4, 4.4);
+      towerX = -12.6;
+      towerZ = 7.6;
+      towerH = 9.8;
+    } else if (airport.icao == 'OMDB') {
+      final rot = -29.0 * math.pi / 180.0;
+      aprons.add(_ApronSpec(0, 0, 20.5, 10.6, rotY: rot));
+      final cr = math.cos(rot), sr = math.sin(rot);
+      void addDxb(double lx, double lz, double w, double d, double h, String lbl, {bool arched = true}) {
+        final wx = lx * cr + lz * sr;
+        final wz = -lx * sr + lz * cr;
+        addTerminalBox(wx, wz, w, h, d, rotY: -rot, arched: arched);
+        labels.add(_TerminalLabelSpec(lx, h + 1.4, lz, lbl, rotY: rot));
+      }
+
+      addDxb(0.4, -0.2, 15.0, 1.4, 1.2, 'SPINE', arched: false);
+      addDxb(-6.0, -1.6, 8.2, 2.5, 2.3, 'CONC A');
+      addDxb(0.4, 0.8, 9.0, 2.5, 2.3, 'T3·B');
+      addDxb(6.4, -0.8, 7.2, 2.5, 2.3, 'T1·C');
+      addDxb(-2.5, -4.6, 5.8, 1.9, 1.55, 'T2', arched: false);
+      addGateFleet(0, -6.2, 2.1, math.pi, -6.2, -0.3, groupRotY: rot);
+      addGateFleet(1, -1.2, -3.2, 0, -1.2, -0.6, groupRotY: rot);
+      addGateFleet(2, 2.8, 3.8, math.pi, 2.8, 2.0, groupRotY: rot);
+      addGateFleet(3, 6.8, -3.8, 0, 6.8, -2.0, groupRotY: rot);
+      towerX = 10.8;
+      towerZ = 4.2;
+      towerH = 9.4;
+    } else if (airport.icao == 'KDFW') {
+      aprons.add(const _ApronSpec(0, 0, 20.5, 23.0));
+      mesh.addBox(0, 0.06, 0, 2.0, 0.10, 22.5, cDark, topColor: cDark, sideColor: cDark, frontColor: cDark);
+      const arcs = [
+        (-4.2, -7.2, -1, 'TERM B'),
+        (-4.2, 0.0, -1, 'TERM D'),
+        (4.2, -7.2, 1, 'TERM A'),
+        (4.2, 0.0, 1, 'TERM C'),
+        (4.2, 7.2, 1, 'TERM E'),
+      ];
+      for (final a in arcs) {
+        final start = a.$3 == -1 ? math.pi * 0.5 : -math.pi * 0.5;
+        addHorseshoeMesh(
+          cx: a.$1,
+          cz: a.$2,
+          radius: 2.75,
+          thickness: 1.35,
+          height: 1.9,
+          startAngle: start,
+          sweepAngle: math.pi,
+        );
+        labels.add(_TerminalLabelSpec(a.$1 + a.$3 * 0.9, 3.0, a.$2, a.$4));
+      }
+      addGateFleet(0, -8.5, -7.2, math.pi * 0.5, -7.0, -7.2);
+      addGateFleet(1, -8.5, 0.0, math.pi * 0.5, -7.0, 0.0);
+      addGateFleet(2, 8.5, -7.2, -math.pi * 0.5, 7.0, -7.2);
+      addGateFleet(3, 8.5, 7.2, -math.pi * 0.5, 7.0, 7.2);
+      towerX = -2.0;
+      towerZ = 8.2;
+      towerH = 9.8;
+    } else if (airport.icao == 'KDEN') {
+      aprons.add(const _ApronSpec(0, 0.6, 20.8, 21.8));
+      addTerminalBox(0, 8.6, 15.5, 2.5, 3.6, top: const Color(0xFFF3F4F6));
+      for (int i = -3; i <= 3; i++) {
+        final px = i * 2.15;
+        // Jeppesen iconic white Teflon-fiberglass tent spires
+        mesh.addCylinderY(
+          px,
+          3.75,
+          8.6,
+          0.05,
+          1.45,
+          2.5,
+          const Color(0xFFF8FAFC),
+          segs: 4,
+          rotY: math.pi / 4,
+          shininess: 0.28,
+        );
+      }
+      labels.add(const _TerminalLabelSpec(0, 5.4, 8.6, 'JEPPESEN'));
+      mesh.addBox(0, 0.45, 0.2, 1.8, 0.9, 17.0, cDark, topColor: cDark, sideColor: cDark, frontColor: cDark);
+      for (final c in [(3.0, 15.6, 'CONC A'), (-2.4, 18.2, 'CONC B'), (-7.8, 13.8, 'CONC C')]) {
+        addTerminalBox(0, c.$1, c.$2, 1.85, 1.8);
+        labels.add(_TerminalLabelSpec(0, 3.1, c.$1, c.$3));
+      }
+      addGateFleet(0, -5.8, -5.2, math.pi, -5.8, -3.3);
+      addGateFleet(1, 5.8, -5.2, math.pi, 5.8, -3.3);
+      addGateFleet(2, -5.2, 0.3, math.pi, -5.2, 2.1);
+      addGateFleet(3, 5.2, 0.3, math.pi, 5.2, 2.1);
+      towerX = 9.4;
+      towerZ = 5.8;
+      towerH = 9.8;
+    } else if (airport.icao == 'LTFM') {
+      aprons.add(const _ApronSpec(0, 0.8, 23.0, 16.0));
+      addTerminalBox(0, 5.6, 19.0, 2.7, 4.4, arched: true);
+      labels.add(const _TerminalLabelSpec(0, 4.4, 5.6, 'IST MAIN'));
+      const piers = [
+        (-8.4, 0.6, 0.34, 7.2, 'A'),
+        (-4.2, 0.8, 0.14, 7.0, 'B'),
+        (0.0, 0.2, 0.0, 7.6, 'D'),
+        (4.2, 0.8, -0.14, 7.0, 'F'),
+        (8.4, 0.6, -0.34, 7.2, 'G'),
+      ];
+      for (final p in piers) {
+        addTerminalBox(p.$1, p.$2, 1.55, 1.9, p.$4, rotY: -p.$3);
+        labels.add(_TerminalLabelSpec(p.$1, 2.9, p.$2, 'PIER ${p.$5}'));
+      }
+      addGateFleet(0, -6.8, -4.6, math.pi, -5.2, -2.5);
+      addGateFleet(1, -2.0, -4.8, math.pi, -0.4, -3.4);
+      addGateFleet(2, 2.4, -4.8, math.pi, 0.8, -3.4);
+      addGateFleet(3, 7.0, -4.6, math.pi, 5.2, -2.5);
+      towerX = 10.6;
+      towerZ = 7.4;
+      towerH = 10.6;
+    } else if (airport.icao == 'EGLL') {
+      aprons.add(const _ApronSpec(-2.0, 0, 22.8, 15.2));
+      addTerminalBox(-11.0, 0, 3.0, 2.7, 7.4, arched: true);
+      labels.add(const _TerminalLabelSpec(-11.0, 4.1, 0, 'T5A'));
+      addTerminalBox(-7.2, 0, 1.4, 1.85, 6.2);
+      labels.add(const _TerminalLabelSpec(-7.2, 3.0, 0, 'T5B'));
+      addTerminalBox(-4.0, 0, 1.4, 1.85, 6.2);
+      labels.add(const _TerminalLabelSpec(-4.0, 3.0, 0, 'T5C'));
+      addTerminalBox(3.2, -2.6, 6.2, 2.15, 2.8);
+      labels.add(const _TerminalLabelSpec(3.2, 3.4, -2.6, 'T2'));
+      addTerminalBox(3.6, 2.6, 5.8, 2.0, 2.6);
+      labels.add(const _TerminalLabelSpec(3.6, 3.3, 2.6, 'T3'));
+      mesh.addBox(3.2, 0.5, 0, 2.0, 1.0, 2.6, cDark, topColor: cDark, sideColor: cGlass, frontColor: cDark);
+      // Terminal 4 — strictly south of Runway 09R/27L
+      aprons.add(const _ApronSpec(4.5, 17.5, 11.5, 6.0, color: Color(0xFF4B525C)));
+      addTerminalBox(4.5, 17.8, 7.2, 2.0, 2.4);
+      labels.add(const _TerminalLabelSpec(4.5, 3.3, 17.8, 'T4'));
+      addGateFleet(0, -9.2, -4.2, math.pi, -9.2, -2.0);
+      addGateFleet(1, -5.6, -4.6, math.pi, -5.6, -2.8);
+      addGateFleet(2, 1.6, -5.4, math.pi, 1.6, -3.9);
+      addGateFleet(3, 5.2, 5.6, 0, 5.2, 3.9);
+      towerX = 0.4;
+      towerZ = 0.2;
+      towerH = 9.8;
+    } else if (airport.icao == 'VIDP') {
+      aprons.add(const _ApronSpec(-0.5, -0.5, 22.0, 14.2));
+      addTerminalBox(-3.0, 3.2, 13.5, 2.5, 3.6, arched: true);
+      labels.add(const _TerminalLabelSpec(-3.0, 4.0, 3.2, 'T3 INTL'));
+      for (final p in [(-7.2, -1.6, 0.22, 'PIER A'), (-3.0, -2.0, 0.0, 'PIER B'), (1.2, -1.6, -0.22, 'PIER C')]) {
+        addTerminalBox(p.$1, p.$2, 1.6, 1.85, 6.4, rotY: -p.$3);
+        labels.add(_TerminalLabelSpec(p.$1, 2.9, p.$2, p.$4));
+      }
+      addTerminalBox(5.8, -0.4, 5.0, 1.9, 2.6);
+      labels.add(const _TerminalLabelSpec(5.8, 3.2, -0.4, 'T2'));
+      addTerminalBox(7.6, -5.2, 5.2, 1.8, 2.4);
+      labels.add(const _TerminalLabelSpec(7.6, 3.0, -5.2, 'T1 DOM'));
+      addGateFleet(0, -8.8, -5.4, math.pi, -7.8, -3.6);
+      addGateFleet(1, -3.0, -5.6, math.pi, -3.0, -4.4);
+      addGateFleet(2, 1.8, -5.4, math.pi, 1.4, -3.6);
+      addGateFleet(3, 6.2, 3.6, 0, 5.8, 0.9);
+      towerX = -10.0;
+      towerZ = 0.5;
+      towerH = 9.8;
+    } else if (airport.icao == 'ZGGG') {
+      aprons.add(const _ApronSpec(0, 0, 20.5, 18.8));
+      addTerminalBox(0, 5.0, 13.0, 2.4, 3.0, arched: true);
+      labels.add(const _TerminalLabelSpec(0, 3.8, 5.0, 'T1'));
+      for (final side in const [-1.0, 1.0]) {
+        addTerminalBox(side * 5.0, 2.2, 6.2, 1.75, 1.5, rotY: -(side * -0.25));
+      }
+      addTerminalBox(0, -5.2, 13.0, 2.5, 3.2, arched: true);
+      labels.add(const _TerminalLabelSpec(0, 3.9, -5.2, 'T2'));
+      for (final side in const [-1.0, 1.0]) {
+        addTerminalBox(side * 5.0, -2.4, 6.2, 1.75, 1.5, rotY: -(side * 0.25));
+      }
+      mesh.addBox(0, 0.5, 0, 2.0, 1.0, 7.6, cGlass, topColor: cGlass, sideColor: cSide, frontColor: cGlass);
+      addGateFleet(0, -6.5, -0.4, math.pi, -6.5, -2.1);
+      addGateFleet(1, -2.8, 0.2, 0, -2.8, 1.8);
+      addGateFleet(2, 2.8, 0.2, 0, 2.8, 1.8);
+      addGateFleet(3, 6.5, -0.4, math.pi, 6.5, -2.1);
+      towerX = -10.0;
+      towerZ = 0.0;
+      towerH = 8.2;
+    } else if (airport.icao == 'RJTT') {
+      aprons.add(const _ApronSpec(-0.4, 0.6, 18.8, 15.8));
+      addTerminalBox(-2.8, -0.2, 2.6, 2.15, 10.6, rotY: -0.14);
+      labels.add(const _TerminalLabelSpec(-2.8, 3.5, -0.2, 'T1'));
+      addTerminalBox(3.8, -0.6, 2.6, 2.15, 10.6, rotY: -0.14);
+      labels.add(const _TerminalLabelSpec(3.8, 3.5, -0.6, 'T2'));
+      addTerminalBox(-5.8, 6.0, 6.4, 2.25, 2.4, rotY: 0.1, arched: true);
+      labels.add(const _TerminalLabelSpec(-5.8, 3.6, 6.0, 'T3 INTL'));
+      addGateFleet(0, -6.4, -1.6, -math.pi / 2, -4.2, -1.6);
+      addGateFleet(1, 0.4, -3.2, -math.pi / 2, 2.4, -3.2);
+      addGateFleet(2, 7.2, 1.0, math.pi / 2, 5.1, 1.0);
+      addGateFleet(3, -6.0, 3.2, 0, -5.8, 4.8);
+      towerX = 0.6;
+      towerZ = 4.8;
+      towerH = 9.8;
+    } else {
+      // KLAX — U-shaped horseshoe loop + TBIT + T1–T8 + Theme Building
+      aprons.add(const _ApronSpec(-0.2, 0, 23.6, 16.4));
+      addHorseshoeMesh(
+        cx: 2.5,
+        cz: 0,
+        radius: 6.8,
+        thickness: 1.2,
+        height: 0.24,
+        startAngle: math.pi * 0.5,
+        sweepAngle: math.pi,
+        segments: 16,
+        topColor: cDark,
+        sideColor: cDark,
+        frontColor: cDark,
+      );
+      addTerminalBox(-7.8, 0, 2.6, 2.45, 9.6, arched: true);
+      labels.add(const _TerminalLabelSpec(-7.8, 3.9, 0, 'TBIT'));
+      for (final t in [(-2.5, 'T3'), (1.8, 'T2'), (6.1, 'T1')]) {
+        addTerminalBox(t.$1, -4.6, 3.4, 1.9, 2.1);
+        labels.add(_TerminalLabelSpec(t.$1, 3.0, -4.6, t.$2));
+      }
+      for (final t in [(-3.2, 'T4'), (0.8, 'T5'), (4.6, 'T6'), (8.2, 'T7/8')]) {
+        addTerminalBox(t.$1, 4.6, 2.9, 1.9, 2.1);
+        labels.add(_TerminalLabelSpec(t.$1, 3.0, 4.6, t.$2));
+      }
+      // Space-age Theme Building saucer + arches
+      mesh.addCylinderY(0.8, 1.0, 0, 0.26, 0.34, 2.0, cSide, segs: 10);
+      mesh.addCylinderY(0.8, 1.85, 0, 1.35, 1.15, 0.45, const Color(0xFFF3F4F6), segs: 14, shininess: 0.4);
+      addGateFleet(0, -10.8, -2.4, -math.pi / 2, -9.1, -2.4);
+      addGateFleet(1, -10.8, 2.4, -math.pi / 2, -9.1, 2.4);
+      addGateFleet(2, -0.4, -7.2, math.pi, -0.4, -5.6);
+      addGateFleet(3, 4.6, 7.2, 0, 4.6, 5.6);
+      towerX = 4.2;
+      towerZ = 0.2;
+      towerH = 9.8;
+    }
+
+    // Perimeter cargo/MRO hangars & fuel farm silos
+    mesh.addBox(-13.8, 0.72, -10.6, 4.2, 1.44, 3.0, cSide,
+        topColor: const Color(0xFF94A3B8), sideColor: const Color(0xFF475569), frontColor: cGlass);
+    mesh.addBox(-13.8, 0.72, -6.4, 3.6, 1.44, 2.8, cSide,
+        topColor: const Color(0xFF94A3B8), sideColor: const Color(0xFF475569), frontColor: cGlass);
+    for (int f = 0; f < 3; f++) {
+      mesh.addCylinderY(14.5 + f * 1.4, 0.68, -9.5, 0.52, 0.52, 1.36, const Color(0xFFE2E8F0), segs: 10, shininess: 0.4);
+    }
+
+    // Sculpted ATC Control Tower (LTFM iconic tulip tower or tapered shaft + glass cab)
+    if (airport.icao == 'LTFM') {
+      mesh.addLatheY(
+        towerX,
+        0,
+        towerZ,
+        [
+          (0.85, 0.0),
+          (0.55, towerH * 0.25),
+          (0.36, towerH * 0.55),
+          (0.42, towerH * 0.78),
+          (1.22, towerH * 0.94),
+          (0.95, towerH * 1.06),
+          (1.38, towerH * 1.12),
+          (0.20, towerH * 1.16),
+        ],
+        const Color(0xFFF1F5F9),
+        segs: 16,
+        capEnds: true,
+        shininess: 0.42,
+      );
+      mesh.addCylinderY(towerX, towerH * 0.98, towerZ, 1.12, 1.24, 0.85, const Color(0xFF1E293B), segs: 16, shininess: 0.55);
+    } else {
+      mesh.addCylinderY(towerX, towerH * 0.5, towerZ, 0.56, 0.84, towerH, const Color(0xFFE5E7EB), segs: 12);
+      mesh.addCylinderY(towerX, towerH + 0.55, towerZ, 1.32, 0.86, 1.15, const Color(0xFF1E293B), segs: 12, shininess: 0.55);
+      mesh.addCylinderY(towerX, towerH + 1.25, towerZ, 1.46, 1.46, 0.26, const Color(0xFFF3F4F6), segs: 12);
+      mesh.addCylinderY(towerX, towerH + 1.65, towerZ, 0.08, 0.14, 0.60, const Color(0xFF94A3B8), segs: 8);
+    }
+
+    final entry = _StaticAirportCacheEntry(
+      mesh: mesh,
+      labels: labels,
+      aprons: aprons,
+      towerX: towerX,
+      towerZ: towerZ,
+      towerH: towerH,
     );
+    _staticCache[airport.icao] = entry;
+    return entry;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final scale = math.min(size.width, size.height) * 0.0155 * zoom;
     final hasBay = airport.icao == 'RJTT';
+    final cached = _getOrBuildStatic(airport);
 
     canvas.drawRect(
       Offset.zero & size,
@@ -1088,7 +1351,7 @@ class _Airport3DPainter extends CustomPainter {
     );
 
     final gridPaint = Paint()
-      ..color = const Color(0xFF6B7280).withOpacity(0.28)
+      ..color = const Color(0xFF6B7280).withValues(alpha: 0.28)
       ..strokeWidth = 0.8;
     for (int g = -40; g <= 40; g += 8) {
       canvas.drawLine(_project(g.toDouble(), -0.1, -40, size, scale), _project(g.toDouble(), -0.1, 40, size, scale), gridPaint);
@@ -1111,9 +1374,8 @@ class _Airport3DPainter extends CustomPainter {
           _project(36, -0.02, -26, size, scale),
           _project(-36, -0.02, -26, size, scale),
         ],
-        Paint()..color = const Color(0xFF334155).withOpacity(0.92),
+        Paint()..color = const Color(0xFF334155).withValues(alpha: 0.92),
       );
-      _drawBox(canvas, size, scale, 0, 0, -26, 62, 0.55, 1.0, const Color(0xFF64748B), const Color(0xFF475569), const Color(0xFF334155));
     }
 
     for (final rwy in airport.runways) {
@@ -1133,245 +1395,76 @@ class _Airport3DPainter extends CustomPainter {
         [rpt(-w / 2, -len / 2), rpt(w / 2, -len / 2), rpt(w / 2, len / 2), rpt(-w / 2, len / 2)],
         Paint()..color = const Color(0xFF1F242B),
         Paint()
-          ..color = const Color(0xFFCBD5E1).withOpacity(0.6)
+          ..color = const Color(0xFFCBD5E1).withValues(alpha: 0.6)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0,
       );
 
       final dashPaint = Paint()
-        ..color = Colors.white.withOpacity(0.85)
+        ..color = Colors.white.withValues(alpha: 0.85)
         ..strokeWidth = 1.1;
       for (double z = -len / 2 + 1.8; z < len / 2 - 1.8; z += 2.2) {
         canvas.drawLine(rpt(0, z), rpt(0, z + 1.0), dashPaint);
       }
 
       for (final end in const [-1.0, 1.0]) {
-        canvas.drawLine(rpt(-w / 2, end * (len / 2 + 0.1)), rpt(w / 2, end * (len / 2 + 0.1)), Paint()..color = const Color(0xFF10B981)..strokeWidth = 2.0);
+        canvas.drawLine(rpt(-w / 2, end * (len / 2 + 0.1)), rpt(w / 2, end * (len / 2 + 0.1)),
+            Paint()..color = const Color(0xFF10B981)..strokeWidth = 2.0);
         for (int a = 1; a <= 3; a++) {
           final z = end * (len / 2 + a * 0.9);
-          canvas.drawLine(rpt(-w * 0.45, z), rpt(w * 0.45, z), Paint()..color = const Color(0xFFE5E7EB)..strokeWidth = 1.4);
+          canvas.drawLine(rpt(-w * 0.45, z), rpt(w * 0.45, z),
+              Paint()..color = const Color(0xFFE5E7EB)..strokeWidth = 1.4);
         }
       }
     }
 
-    // Per-airport collision-free aprons, ALL real terminals/concourses, gates, and ATC tower
-    const cTop = Color(0xFFE2E8F0);
-    const cSide = Color(0xFF94A3B8);
-    const cGlass = Color(0xFF334155);
-    const cDark = Color(0xFF1F242B);
-    final fleet = airport.parkedFleet;
-
-    double towerX = 0.0;
-    double towerZ = 0.0;
-    double towerH = 9.0;
-
-    void placeFleetIf(int idx, double x, double z, double hdg, double bx, double bz, {double groupRotY = 0}) {
-      if (idx < fleet.length) {
-        _drawGateAircraft(canvas, size, scale, x: x, z: z, headingRad: hdg, livery: fleet[idx], bx: bx, bz: bz, groupRotY: groupRotY);
-      }
+    for (final apron in cached.aprons) {
+      _drawRotApron(
+        canvas,
+        size,
+        scale,
+        apron.cx,
+        apron.cz,
+        apron.w,
+        apron.d,
+        rotY: apron.rotY,
+        color: apron.color,
+      );
     }
 
-    if (airport.icao == 'KATL') {
-      _drawRotApron(canvas, size, scale, 0, 0, 26.0, 17.5);
-      _drawBox(canvas, size, scale, 0, 0, 0, 23.0, 0.9, 1.8, cDark, cGlass, cDark);
-      _drawBox(canvas, size, scale, -10.6, 0, 0, 2.6, 2.3, 8.6, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -10.6, 3.6, 0, 'DOM·T');
-      const xs = [-6.8, -3.2, 0.4, 4.0, 7.6];
-      const names = ['A', 'B', 'C', 'D', 'E'];
-      for (int i = 0; i < xs.length; i++) {
-        _drawBox(canvas, size, scale, xs[i], 0, 0, 1.6, 1.9, 11.4, cTop, cSide, cGlass);
-        _drawTerminalLabel(canvas, size, scale, xs[i], 3.0, 0, names[i]);
-      }
-      _drawBox(canvas, size, scale, 11.2, 0, 0, 2.8, 2.35, 8.2, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 11.2, 3.6, 0, 'INTL·F');
-      placeFleetIf(0, -5.0, -4.6, -math.pi / 2, -6.0, -4.6);
-      placeFleetIf(1, 2.2, 4.6, math.pi / 2, 1.2, 4.6);
-      placeFleetIf(2, 5.8, -4.6, -math.pi / 2, 4.8, -4.6);
-      placeFleetIf(3, 9.4, 4.4, math.pi / 2, 8.4, 4.4);
-      towerX = -12.6; towerZ = 7.6; towerH = 9.8;
-    } else if (airport.icao == 'OMDB') {
-      final rot = -29.0 * math.pi / 180.0;
-      _drawRotApron(canvas, size, scale, 0, 0, 20.5, 10.6, rotY: rot);
-      final cr = math.cos(rot), sr = math.sin(rot);
-      void drawDxb(double lx, double lz, double w, double d, double h, String lbl) {
-        final wx = lx * cr + lz * sr;
-        final wz = -lx * sr + lz * cr;
-        _drawRotBox(canvas, size, scale, wx, 0, wz, w, h, d, cTop, cSide, cGlass, rotY: rot);
-        _drawTerminalLabel(canvas, size, scale, lx, h + 1.4, lz, lbl, rotY: rot);
-      }
-      drawDxb(0.4, -0.2, 15.0, 1.4, 1.2, 'SPINE');
-      drawDxb(-6.0, -1.6, 8.2, 2.5, 2.3, 'CONC A');
-      drawDxb(0.4, 0.8, 9.0, 2.5, 2.3, 'T3·B');
-      drawDxb(6.4, -0.8, 7.2, 2.5, 2.3, 'T1·C');
-      drawDxb(-2.5, -4.6, 5.8, 1.9, 1.55, 'T2');
-      placeFleetIf(0, -6.2, 2.1, math.pi, -6.2, -0.3, groupRotY: rot);
-      placeFleetIf(1, -1.2, -3.2, 0, -1.2, -0.6, groupRotY: rot);
-      placeFleetIf(2, 2.8, 3.8, math.pi, 2.8, 2.0, groupRotY: rot);
-      placeFleetIf(3, 6.8, -3.8, 0, 6.8, -2.0, groupRotY: rot);
-      towerX = 10.8; towerZ = 4.2; towerH = 9.4;
-    } else if (airport.icao == 'KDFW') {
-      _drawRotApron(canvas, size, scale, 0, 0, 20.5, 23.0);
-      _drawBox(canvas, size, scale, 0, 0, 0, 2.0, 0.08, 22.5, cDark, cDark, cDark);
-      const arcs = [
-        (-4.2, -7.2, -1, 'TERM B'),
-        (-4.2, 0.0, -1, 'TERM D'),
-        (4.2, -7.2, 1, 'TERM A'),
-        (4.2, 0.0, 1, 'TERM C'),
-        (4.2, 7.2, 1, 'TERM E'),
-      ];
-      for (final a in arcs) {
-        final start = a.$3 == -1 ? math.pi * 0.5 : -math.pi * 0.5;
-        _drawHorseshoeArc(canvas, size, scale, cx: a.$1, cz: a.$2, radius: 2.75, thickness: 1.35, height: 1.9, startAngle: start, sweepAngle: math.pi);
-        _drawTerminalLabel(canvas, size, scale, a.$1 + a.$3 * 0.9, 3.0, a.$2, a.$4);
-      }
-      placeFleetIf(0, -8.5, -7.2, math.pi * 0.5, -7.0, -7.2);
-      placeFleetIf(1, -8.5, 0.0, math.pi * 0.5, -7.0, 0.0);
-      placeFleetIf(2, 8.5, -7.2, -math.pi * 0.5, 7.0, -7.2);
-      placeFleetIf(3, 8.5, 7.2, -math.pi * 0.5, 7.0, 7.2);
-      towerX = -2.0; towerZ = 8.2; towerH = 9.8;
-    } else if (airport.icao == 'KDEN') {
-      _drawRotApron(canvas, size, scale, 0, 0.6, 20.8, 21.8);
-      _drawBox(canvas, size, scale, 0, 0, 8.6, 15.5, 2.5, 3.6, const Color(0xFFF3F4F6), cSide, cGlass);
-      for (int i = -3; i <= 3; i++) {
-        final px = i * 2.15;
-        final peak = _project(px, 4.9, 8.6, size, scale);
-        _drawPoly(canvas, [_project(px - 1.0, 2.5, 6.8, size, scale), _project(px + 1.0, 2.5, 6.8, size, scale), peak], Paint()..color = const Color(0xFFF8FAFC));
-        _drawPoly(canvas, [_project(px - 1.0, 2.5, 10.4, size, scale), _project(px + 1.0, 2.5, 10.4, size, scale), peak], Paint()..color = const Color(0xFFD1D5DB));
-      }
-      _drawTerminalLabel(canvas, size, scale, 0, 5.4, 8.6, 'JEPPESEN');
-      _drawBox(canvas, size, scale, 0, 0, 0.2, 1.8, 0.9, 17.0, cDark, cDark, cDark);
-      for (final c in [(3.0, 15.6, 'CONC A'), (-2.4, 18.2, 'CONC B'), (-7.8, 13.8, 'CONC C')]) {
-        _drawBox(canvas, size, scale, 0, 0, c.$1, c.$2, 1.85, 1.8, cTop, cSide, cGlass);
-        _drawTerminalLabel(canvas, size, scale, 0, 3.1, c.$1, c.$3);
-      }
-      placeFleetIf(0, -5.8, -5.2, math.pi, -5.8, -3.3);
-      placeFleetIf(1, 5.8, -5.2, math.pi, 5.8, -3.3);
-      placeFleetIf(2, -5.2, 0.3, math.pi, -5.2, 2.1);
-      placeFleetIf(3, 5.2, 0.3, math.pi, 5.2, 2.1);
-      towerX = 9.4; towerZ = 5.8; towerH = 9.8;
-    } else if (airport.icao == 'LTFM') {
-      _drawRotApron(canvas, size, scale, 0, 0.8, 23.0, 16.0);
-      _drawBox(canvas, size, scale, 0, 0, 5.6, 19.0, 2.7, 4.4, const Color(0xFFE2E8F0), cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 0, 4.4, 5.6, 'IST MAIN');
-      const piers = [
-        (-8.4, 0.6, 0.34, 7.2, 'A'),
-        (-4.2, 0.8, 0.14, 7.0, 'B'),
-        (0.0, 0.2, 0.0, 7.6, 'D'),
-        (4.2, 0.8, -0.14, 7.0, 'F'),
-        (8.4, 0.6, -0.34, 7.2, 'G'),
-      ];
-      for (final p in piers) {
-        _drawRotBox(canvas, size, scale, p.$1, 0, p.$2, 1.55, 1.9, p.$4, cTop, cSide, cGlass, rotY: p.$3);
-        _drawTerminalLabel(canvas, size, scale, p.$1, 2.9, p.$2, 'PIER ${p.$5}');
-      }
-      placeFleetIf(0, -6.8, -4.6, math.pi, -5.2, -2.5);
-      placeFleetIf(1, -2.0, -4.8, math.pi, -0.4, -3.4);
-      placeFleetIf(2, 2.4, -4.8, math.pi, 0.8, -3.4);
-      placeFleetIf(3, 7.0, -4.6, math.pi, 5.2, -2.5);
-      towerX = 10.6; towerZ = 7.4; towerH = 10.6;
-    } else if (airport.icao == 'EGLL') {
-      _drawRotApron(canvas, size, scale, -2.0, 0, 22.8, 15.2);
-      _drawBox(canvas, size, scale, -11.0, 0, 0, 3.0, 2.7, 7.4, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -11.0, 4.1, 0, 'T5A');
-      _drawBox(canvas, size, scale, -7.2, 0, 0, 1.4, 1.85, 6.2, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -7.2, 3.0, 0, 'T5B');
-      _drawBox(canvas, size, scale, -4.0, 0, 0, 1.4, 1.85, 6.2, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -4.0, 3.0, 0, 'T5C');
-      _drawBox(canvas, size, scale, 3.2, 0, -2.6, 6.2, 2.15, 2.8, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 3.2, 3.4, -2.6, 'T2');
-      _drawBox(canvas, size, scale, 3.6, 0, 2.6, 5.8, 2.0, 2.6, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 3.6, 3.3, 2.6, 'T3');
-      _drawBox(canvas, size, scale, 3.2, 0, 0, 2.0, 1.0, 2.6, cDark, cGlass, cDark);
-      // Terminal 4 — strictly south of Runway 09R/27L (z = +12.5)
-      _drawRotApron(canvas, size, scale, 4.5, 17.5, 11.5, 6.0, color: const Color(0xFF4B525C));
-      _drawBox(canvas, size, scale, 4.5, 0, 17.8, 7.2, 2.0, 2.4, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 4.5, 3.3, 17.8, 'T4');
-      placeFleetIf(0, -9.2, -4.2, math.pi, -9.2, -2.0);
-      placeFleetIf(1, -5.6, -4.6, math.pi, -5.6, -2.8);
-      placeFleetIf(2, 1.6, -5.4, math.pi, 1.6, -3.9);
-      placeFleetIf(3, 5.2, 5.6, 0, 5.2, 3.9);
-      towerX = 0.4; towerZ = 0.2; towerH = 9.8;
-    } else if (airport.icao == 'VIDP') {
-      _drawRotApron(canvas, size, scale, -0.5, -0.5, 22.0, 14.2);
-      _drawBox(canvas, size, scale, -3.0, 0, 3.2, 13.5, 2.5, 3.6, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -3.0, 4.0, 3.2, 'T3 INTL');
-      for (final p in [(-7.2, -1.6, 0.22, 'PIER A'), (-3.0, -2.0, 0.0, 'PIER B'), (1.2, -1.6, -0.22, 'PIER C')]) {
-        _drawRotBox(canvas, size, scale, p.$1, 0, p.$2, 1.6, 1.85, 6.4, cTop, cSide, cGlass, rotY: p.$3);
-        _drawTerminalLabel(canvas, size, scale, p.$1, 2.9, p.$2, p.$4);
-      }
-      _drawBox(canvas, size, scale, 5.8, 0, -0.4, 5.0, 1.9, 2.6, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 5.8, 3.2, -0.4, 'T2');
-      _drawBox(canvas, size, scale, 7.6, 0, -5.2, 5.2, 1.8, 2.4, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 7.6, 3.0, -5.2, 'T1 DOM');
-      placeFleetIf(0, -8.8, -5.4, math.pi, -7.8, -3.6);
-      placeFleetIf(1, -3.0, -5.6, math.pi, -3.0, -4.4);
-      placeFleetIf(2, 1.8, -5.4, math.pi, 1.4, -3.6);
-      placeFleetIf(3, 6.2, 3.6, 0, 5.8, 0.9);
-      towerX = -10.0; towerZ = 0.5; towerH = 9.8;
-    } else if (airport.icao == 'ZGGG') {
-      _drawRotApron(canvas, size, scale, 0, 0, 20.5, 18.8);
-      _drawBox(canvas, size, scale, 0, 0, 5.0, 13.0, 2.4, 3.0, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 0, 3.8, 5.0, 'T1');
-      for (final side in const [-1.0, 1.0]) {
-        _drawRotBox(canvas, size, scale, side * 5.0, 0, 2.2, 6.2, 1.75, 1.5, cTop, cSide, cGlass, rotY: side * -0.25);
-      }
-      _drawBox(canvas, size, scale, 0, 0, -5.2, 13.0, 2.5, 3.2, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, 0, 3.9, -5.2, 'T2');
-      for (final side in const [-1.0, 1.0]) {
-        _drawRotBox(canvas, size, scale, side * 5.0, 0, -2.4, 6.2, 1.75, 1.5, cTop, cSide, cGlass, rotY: side * 0.25);
-      }
-      _drawBox(canvas, size, scale, 0, 0, 0, 2.0, 1.0, 7.6, cGlass, cSide, cGlass);
-      placeFleetIf(0, -6.5, -0.4, math.pi, -6.5, -2.1);
-      placeFleetIf(1, -2.8, 0.2, 0, -2.8, 1.8);
-      placeFleetIf(2, 2.8, 0.2, 0, 2.8, 1.8);
-      placeFleetIf(3, 6.5, -0.4, math.pi, 6.5, -2.1);
-      towerX = -10.0; towerZ = 0.0; towerH = 8.2;
-    } else if (airport.icao == 'RJTT') {
-      _drawRotApron(canvas, size, scale, -0.4, 0.6, 18.8, 15.8);
-      _drawRotBox(canvas, size, scale, -2.8, 0, -0.2, 2.6, 2.15, 10.6, cTop, cSide, cGlass, rotY: 0.14);
-      _drawTerminalLabel(canvas, size, scale, -2.8, 3.5, -0.2, 'T1');
-      _drawRotBox(canvas, size, scale, 3.8, 0, -0.6, 2.6, 2.15, 10.6, cTop, cSide, cGlass, rotY: 0.14);
-      _drawTerminalLabel(canvas, size, scale, 3.8, 3.5, -0.6, 'T2');
-      _drawRotBox(canvas, size, scale, -5.8, 0, 6.0, 6.4, 2.25, 2.4, cTop, cSide, cGlass, rotY: -0.1);
-      _drawTerminalLabel(canvas, size, scale, -5.8, 3.6, 6.0, 'T3 INTL');
-      placeFleetIf(0, -6.4, -1.6, -math.pi / 2, -4.2, -1.6);
-      placeFleetIf(1, 0.4, -3.2, -math.pi / 2, 2.4, -3.2);
-      placeFleetIf(2, 7.2, 1.0, math.pi / 2, 5.1, 1.0);
-      placeFleetIf(3, -6.0, 3.2, 0, -5.8, 4.8);
-      towerX = 0.6; towerZ = 4.8; towerH = 9.8;
-    } else {
-      // KLAX — U-shaped horseshoe loop + TBIT + T1–T8 + Theme Building
-      _drawRotApron(canvas, size, scale, -0.2, 0, 23.6, 16.4);
-      _drawHorseshoeArc(canvas, size, scale, cx: 2.5, cz: 0, radius: 6.8, thickness: 1.2, height: 0.12, startAngle: math.pi * 0.5, sweepAngle: math.pi, segments: 18, topColor: cDark, sideColor: cDark);
-      _drawBox(canvas, size, scale, -7.8, 0, 0, 2.6, 2.45, 9.6, cTop, cSide, cGlass);
-      _drawTerminalLabel(canvas, size, scale, -7.8, 3.9, 0, 'TBIT');
-      for (final t in [(-2.5, 'T3'), (1.8, 'T2'), (6.1, 'T1')]) {
-        _drawBox(canvas, size, scale, t.$1, 0, -4.6, 3.4, 1.9, 2.1, cTop, cSide, cGlass);
-        _drawTerminalLabel(canvas, size, scale, t.$1, 3.0, -4.6, t.$2);
-      }
-      for (final t in [(-3.2, 'T4'), (0.8, 'T5'), (4.6, 'T6'), (8.2, 'T7/8')]) {
-        _drawBox(canvas, size, scale, t.$1, 0, 4.6, 2.9, 1.9, 2.1, cTop, cSide, cGlass);
-        _drawTerminalLabel(canvas, size, scale, t.$1, 3.0, 4.6, t.$2);
-      }
-      // Theme Building silhouette
-      _drawBox(canvas, size, scale, 0.8, 1.6, 0, 2.4, 0.6, 2.4, const Color(0xFFF3F4F6), const Color(0xFFCBD5E1), const Color(0xFFE5E7EB));
-      placeFleetIf(0, -10.8, -2.4, -math.pi / 2, -9.1, -2.4);
-      placeFleetIf(1, -10.8, 2.4, -math.pi / 2, -9.1, 2.4);
-      placeFleetIf(2, -0.4, -7.2, math.pi, -0.4, -5.6);
-      placeFleetIf(3, 4.6, 7.2, 0, 4.6, 5.6);
-      towerX = 4.2; towerZ = 0.2; towerH = 9.8;
-    }
+    // Build dynamic live flight visuals & drop-lines, then render unified Z-sorted 3D scene
+    final scene = Mesh3D();
+    scene.addAll(cached.mesh.tris);
 
-    // ATC Control Tower with rotating surface movement radar dish
-    _drawBox(canvas, size, scale, towerX, 0, towerZ, 1.3, towerH, 1.3, const Color(0xFFE5E7EB), const Color(0xFF9CA3AF), const Color(0xFFD1D5DB));
-    _drawBox(canvas, size, scale, towerX, towerH, towerZ, 2.4, 1.5, 2.4, const Color(0xFFF3F4F6), const Color(0xFF4B5563), const Color(0xFF374151));
-    final rc = math.cos(radarAngle) * 1.1;
-    final rs = math.sin(radarAngle) * 1.1;
-    canvas.drawLine(_project(towerX - rc, towerH + 1.9, towerZ - rs, size, scale), _project(towerX + rc, towerH + 1.9, towerZ + rs, size, scale), Paint()..color = Colors.white..strokeWidth = 2.4);
-    canvas.drawCircle(_project(towerX, towerH + 2.3, towerZ, size, scale), 2.5, Paint()..color = Colors.redAccent);
+    // Rotating surface movement radar dish atop ATC tower
+    final radarTopY = airport.icao == 'LTFM' ? cached.towerH * 1.16 + 0.35 : cached.towerH + 1.95;
+    scene.addBox(
+      cached.towerX,
+      radarTopY,
+      cached.towerZ,
+      2.1,
+      0.22,
+      0.28,
+      Colors.white,
+      rotY: radarAngle,
+      shininess: 0.45,
+    );
+    scene.addEllipsoid(
+      cached.towerX,
+      radarTopY + 0.38,
+      cached.towerZ,
+      0.16,
+      0.16,
+      0.16,
+      Colors.redAccent,
+      latSegs: 4,
+      lonSegs: 6,
+      unlit: true,
+    );
 
-    // Live OpenSky aircraft with radial compression so all nearby flights stay visible
     final cosLat = math.cos(airport.lat * math.pi / 180.0);
+    final projectedFlights = <_FlightBadgeInfo>[];
+
     for (final fl in flights) {
       if (fl.latitude == null || fl.longitude == null) continue;
       final dxKm = (fl.longitude! - airport.lon) * cosLat * 111.32;
@@ -1405,52 +1498,78 @@ class _Airport3DPainter extends CustomPainter {
           _project(lx, 0.05, lz, size, scale),
           _project(lx, altU, lz, size, scale),
           Paint()
-            ..color = accent.withOpacity(isSel ? 0.8 : 0.45)
+            ..color = accent.withValues(alpha: isSel ? 0.8 : 0.45)
             ..strokeWidth = isSel ? 1.8 : 1.1,
         );
       }
 
-      _draw3DPlane(
-        canvas,
-        size,
-        scale,
-        x: lx,
-        y: altU,
-        z: lz,
-        headingRad: (fl.trueTrack ?? 0) * math.pi / 180.0,
-        fuselage: accent,
-        tail: isSel ? Colors.orange : const Color(0xFF374151),
-        stripe: isSel ? Colors.white : const Color(0xFF1F242B),
+      final acMesh = AircraftMeshBuilder.getCached(
         spec: resolveAircraftSpec3D(fl.typeCode, altM: fl.baroAltitude),
+        fuselageColor: accent,
+        tailColor: isSel ? Colors.orange : const Color(0xFF374151),
+        stripeColor: isSel ? Colors.white : const Color(0xFF1F242B),
+        unitScale: 0.056,
+        showGear: fl.onGround,
         selected: isSel,
+        detail: MeshDetail.medium,
+      );
+      scene.addMesh(
+        acMesh,
+        offset: V3(lx, altU, lz),
+        rotY: (fl.trueTrack ?? 0) * math.pi / 180.0,
       );
 
       final phaseIcon = phase == 'DEP' ? '↗ DEP' : phase == 'ARR' ? '↘ ARR' : phase == 'GND' ? '● GND' : '✈';
-      final pos = _project(lx, altU + 1.5, lz, size, scale);
+      projectedFlights.add(_FlightBadgeInfo(
+        pos: _project(lx, altU + 1.5, lz, size, scale),
+        text: '$phaseIcon ${fl.displayName}${fl.typeCode != null ? ' · ${fl.typeCode}' : ''}',
+        accent: accent,
+        selected: isSel,
+      ));
+    }
+
+    Scene3DRenderer.render(
+      canvas,
+      mesh: scene,
+      center: Offset(size.width / 2, size.height / 2 + 18),
+      scale: scale,
+      yaw: yaw,
+      pitch: pitch,
+      camDist: 110.0,
+      focal: 95.0,
+      ambient: 0.46,
+      seamFixStroke: 0.35,
+    );
+
+    for (final lbl in cached.labels) {
+      _drawTerminalLabel(canvas, size, scale, lbl.x, lbl.y, lbl.z, lbl.text, rotY: lbl.rotY);
+    }
+
+    for (final fb in projectedFlights) {
       final tp = TextPainter(
         text: TextSpan(
-          text: '$phaseIcon ${fl.displayName}${fl.typeCode != null ? ' · ${fl.typeCode}' : ''}',
+          text: fb.text,
           style: TextStyle(
-            color: accent,
-            fontSize: isSel ? 10.5 : 8.5,
+            color: fb.accent,
+            fontSize: fb.selected ? 10.5 : 8.5,
             fontWeight: FontWeight.w800,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
       final padRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: pos, width: tp.width + 8, height: tp.height + 4),
+        Rect.fromCenter(center: fb.pos, width: tp.width + 8, height: tp.height + 4),
         const Radius.circular(6),
       );
-      canvas.drawRRect(padRect, Paint()..color = const Color(0xFF1F242B).withOpacity(0.88));
+      canvas.drawRRect(padRect, Paint()..color = const Color(0xFF1F242B).withValues(alpha: 0.88));
       canvas.drawRRect(
         padRect,
         Paint()
-          ..color = accent.withOpacity(0.65)
+          ..color = fb.accent.withValues(alpha: 0.65)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.8,
       );
-      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
+      tp.paint(canvas, fb.pos - Offset(tp.width / 2, tp.height / 2));
     }
 
     // Airport Title Floating Label
@@ -1481,555 +1600,64 @@ class _Airport3DPainter extends CustomPainter {
       oldDelegate.flights != flights;
 }
 
-void _drawPathPoly(Canvas canvas, List<Offset> pts, Paint fill, [Paint? stroke]) {
-  if (pts.length < 3) return;
-  final p = Path()..moveTo(pts.first.dx, pts.first.dy);
-  for (var i = 1; i < pts.length; i++) {
-    p.lineTo(pts[i].dx, pts[i].dy);
-  }
-  p.close();
-  canvas.drawPath(p, fill);
-  if (stroke != null) canvas.drawPath(p, stroke);
+class _ApronSpec {
+  final double cx;
+  final double cz;
+  final double w;
+  final double d;
+  final double rotY;
+  final Color color;
+
+  const _ApronSpec(
+    this.cx,
+    this.cz,
+    this.w,
+    this.d, {
+    this.rotY = 0,
+    this.color = const Color(0xFF6B7280),
+  });
 }
 
-Color _darken(Color c, double amt) {
-  final hsl = HSLColor.fromColor(c);
-  return hsl.withLightness((hsl.lightness - amt).clamp(0.0, 1.0)).toColor();
+class _TerminalLabelSpec {
+  final double x;
+  final double y;
+  final double z;
+  final String text;
+  final double rotY;
+
+  const _TerminalLabelSpec(this.x, this.y, this.z, this.text, {this.rotY = 0});
 }
 
-/// Sculpted multi-part 3D-projected aircraft painter matching the user's exact reference
-/// models & blueprints (A350 bandit mask + curved sharklets + engine collar, B777-300ER
-/// chisel APU tailcone + oversized GE90s + triple bogies, B747 smooth sculpted upper-deck
-/// hump + staggered quads, A320/A321neo prominent flap-track canoes + bay doors, and
-/// A380 full oval double-deck + double-sided wingtip fences + 20-wheel main gear).
-void _paintDetailedAircraft(
-  Canvas canvas,
-  Offset Function(double lx, double ly, double lz) local, {
-  required AircraftSpec3D spec,
-  required Color fuselage,
-  required Color tail,
-  required Color stripe,
-  required bool selected,
-  required double uPerM,
-  required double zoomFactor,
-  bool drawGroundShadow = false,
-  Offset Function()? shadowCenter,
-  bool showGear = false,
-  Color? engineCollar,
-  Color? upperFuselage,
-}) {
-  final len = math.max(1.0, spec.lengthM * uPerM);
-  final span = math.max(1.1, spec.wingspanM * uPerM);
-  final halfSpan = span * 0.5;
-  final fuseR = math.max(0.14, (spec.fuselageWidthM * 0.5) * uPerM * 1.18);
-  final tailH = math.max(0.6, spec.tailHeightM * uPerM);
-  final isProp = spec.engineType == 'turboprop' || spec.engineType == 'piston';
-  final isHeli = spec.engineType == 'rotor';
-  final isFighter = spec.engineType == 'fighter';
-  final isHeavy = spec.lengthM >= 55;
-  final isA380 = spec.upperDeck == 'a380-full';
-  final isB747 = spec.upperDeck == 'b747-hump';
-  final isB777 = spec.typeCode.startsWith('B77');
-  final isA350 = spec.typeCode.startsWith('A35');
-  final bodyTop = fuselage;
-  final bodyShade = _darken(fuselage, 0.16);
-  final wingColor = _darken(fuselage, 0.05);
-  final wingStroke = Paint()
-    ..color = _darken(fuselage, 0.30).withOpacity(0.55)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.7;
-  final sweepZ = math.tan(spec.wingSweepDeg * math.pi / 180.0) * halfSpan;
-  final dihedral = isProp ? 0.02 : (isA350 || spec.typeCode.startsWith('B78') ? 0.11 : 0.08) * halfSpan;
-  final fuseBaseY = showGear ? fuseR * 1.52 : fuseR * 0.78;
+class _StaticAirportCacheEntry {
+  final Mesh3D mesh;
+  final List<_TerminalLabelSpec> labels;
+  final List<_ApronSpec> aprons;
+  final double towerX;
+  final double towerZ;
+  final double towerH;
 
-  if (drawGroundShadow && shadowCenter != null) {
-    final sc = shadowCenter();
-    canvas.drawOval(
-      Rect.fromCenter(center: sc, width: span * 6.4 * zoomFactor, height: len * 3.5 * zoomFactor),
-      Paint()..color = Colors.black.withOpacity(0.24),
-    );
-  }
+  const _StaticAirportCacheEntry({
+    required this.mesh,
+    required this.labels,
+    required this.aprons,
+    required this.towerX,
+    required this.towerZ,
+    required this.towerH,
+  });
+}
 
-  // Helicopter silhouette
-  if (isHeli) {
-    final cabinPts = [
-      local(-fuseR, fuseBaseY, -len * 0.35),
-      local(0, fuseBaseY + fuseR * 0.55, -len * 0.45),
-      local(fuseR, fuseBaseY, -len * 0.35),
-      local(fuseR * 0.9, fuseBaseY, len * 0.12),
-      local(0, fuseBaseY + fuseR * 0.15, len * 0.58),
-      local(-fuseR * 0.9, fuseBaseY, len * 0.12),
-    ];
-    _drawPathPoly(canvas, cabinPts, Paint()..color = bodyTop, wingStroke);
-    _drawPathPoly(
-      canvas,
-      [local(-fuseR * 0.75, fuseBaseY + fuseR * 0.4, -len * 0.32), local(fuseR * 0.75, fuseBaseY + fuseR * 0.4, -len * 0.32), local(fuseR * 0.65, fuseBaseY + fuseR * 0.72, -len * 0.08), local(-fuseR * 0.65, fuseBaseY + fuseR * 0.72, -len * 0.08)],
-      Paint()..color = const Color(0xFF1F2937),
-    );
-    _drawPathPoly(
-      canvas,
-      [local(0, fuseBaseY, len * 0.42), local(0, fuseBaseY + tailH * 0.55, len * 0.6), local(0, fuseBaseY + tailH * 0.45, len * 0.48)],
-      Paint()..color = tail,
-    );
-    final rotorP = Paint()
-      ..color = const Color(0xFF111827)
-      ..strokeWidth = 2.2 * zoomFactor.clamp(0.7, 2.2);
-    canvas.drawLine(local(-halfSpan * 1.1, fuseBaseY + fuseR * 1.1, -len * 0.08), local(halfSpan * 1.1, fuseBaseY + fuseR * 1.1, -len * 0.08), rotorP);
-    canvas.drawLine(local(0, fuseBaseY + fuseR * 1.1, -len * 0.08 - halfSpan * 1.1), local(0, fuseBaseY + fuseR * 1.1, -len * 0.08 + halfSpan * 1.1), rotorP);
-    return;
-  }
+class _FlightBadgeInfo {
+  final Offset pos;
+  final String text;
+  final Color accent;
+  final bool selected;
 
-  // Detailed multi-bogie landing gear with chrome oleo piston, bay doors & silver hubs
-  void drawBogie(double gx, double gz, int wheelPairs, double wheelR, double sideSign) {
-    final tireP = Paint()..color = const Color(0xFF0B0F17);
-    final hubP = Paint()..color = const Color(0xFFD1D5DB);
-    final strutP = Paint()
-      ..color = const Color(0xFF94A3B8)
-      ..strokeWidth = (1.7 * zoomFactor).clamp(1.0, 3.2);
-    final braceP = Paint()
-      ..color = const Color(0xFF64748B)
-      ..strokeWidth = (1.1 * zoomFactor).clamp(0.8, 2.0);
-    // Strut + diagonal side-stay brace
-    canvas.drawLine(local(gx, fuseBaseY * 0.72, gz), local(gx, wheelR * 0.25, gz), strutP);
-    if (sideSign != 0) {
-      canvas.drawLine(
-        local(gx - sideSign * fuseR * 0.18, fuseBaseY * 0.65, gz),
-        local(gx, fuseBaseY * 0.28, gz),
-        braceP,
-      );
-      // Hinged open gear bay door
-      _drawPathPoly(
-        canvas,
-        [
-          local(gx + sideSign * fuseR * 0.12, fuseBaseY * 0.72, gz - len * 0.03),
-          local(gx + sideSign * fuseR * 0.12, fuseBaseY * 0.72, gz + len * 0.03),
-          local(gx + sideSign * fuseR * 0.16, fuseBaseY * 0.28, gz + len * 0.03),
-          local(gx + sideSign * fuseR * 0.16, fuseBaseY * 0.28, gz - len * 0.03),
-        ],
-        Paint()..color = bodyShade.withOpacity(0.92),
-        wingStroke,
-      );
-    }
-    final rPx = (wheelR * 9.5 * zoomFactor).clamp(1.3, 4.4);
-    for (int i = 0; i < wheelPairs; i++) {
-      final oz = (i - (wheelPairs - 1) / 2.0) * wheelR * 2.2;
-      for (final side in const [-1.0, 1.0]) {
-        final wp = local(gx + side * wheelR * 0.9, 0.0, gz + oz);
-        canvas.drawCircle(wp, rPx, tireP);
-        canvas.drawCircle(wp, rPx * 0.45, hubP);
-      }
-    }
-  }
-
-  if (showGear) {
-    final wR = isHeavy ? 0.056 : 0.036;
-    drawBogie(0, -len * 0.35, 1, wR * 0.76, 0);
-    final wingPairs = (isB777 || spec.typeCode == 'A35K') ? 3 : (isHeavy ? 2 : 1);
-    final gx = math.max(fuseR * 1.25, halfSpan * 0.21);
-    drawBogie(-gx, len * 0.03, wingPairs, wR, -1);
-    drawBogie(gx, len * 0.03, wingPairs, wR, 1);
-    // Authentic extra inboard BODY landing gear trucks on A380 & B747
-    if (isA380 || isB747) {
-      drawBogie(-fuseR * 0.56, len * 0.075, isA380 ? 3 : 2, wR, -1);
-      drawBogie(fuseR * 0.56, len * 0.075, isA380 ? 3 : 2, wR, 1);
-    }
-  }
-
-  final rootZ = isFighter ? -len * 0.05 : -len * 0.12;
-  final rootChord = len * (isFighter ? 0.42 : isProp ? 0.15 : (isA380 ? 0.26 : 0.24));
-  final kinkChord = rootChord * 0.72;
-  final tipChord = rootChord * (spec.wingletStyle == 'raked' ? 0.15 : isProp ? 0.55 : 0.22);
-  final wingY = fuseBaseY + (spec.wingMount == 'high' ? fuseR * 0.72 : -fuseR * 0.32);
-
-  // Horizontal stabilizers
-  final hY = spec.tailType == 't-tail' ? fuseBaseY + tailH * 0.88 : fuseBaseY + fuseR * 0.2;
-  final hSpan = halfSpan * (spec.tailType == 't-tail' ? 0.34 : 0.4);
-  for (final side in const [-1.0, 1.0]) {
-    _drawPathPoly(
-      canvas,
-      [
-        local(0, hY, len * 0.33),
-        local(side * hSpan, hY + (spec.tailType == 't-tail' ? 0.0 : 0.09 * hSpan), len * 0.46),
-        local(side * hSpan, hY + (spec.tailType == 't-tail' ? 0.0 : 0.09 * hSpan), len * 0.51),
-        local(0, hY, len * 0.47),
-      ],
-      Paint()..color = wingColor,
-      wingStroke,
-    );
-  }
-
-  // Sculpted wings with Yehudi trailing-edge crank + prominent tapered flap-track canoes
-  for (final side in const [-1.0, 1.0]) {
-    final tipX = side * halfSpan;
-    final tipY = wingY + dihedral;
-    final kinkX = side * halfSpan * 0.33;
-    final kinkY = wingY + dihedral * 0.28;
-    final kinkZ = rootZ + sweepZ * 0.33;
-    _drawPathPoly(
-      canvas,
-      [
-        local(0, wingY, rootZ),
-        local(kinkX, kinkY, kinkZ),
-        local(tipX, tipY, rootZ + sweepZ),
-        local(tipX, tipY, rootZ + sweepZ + tipChord),
-        local(kinkX, kinkY, kinkZ + kinkChord),
-        local(0, wingY, rootZ + rootChord),
-      ],
-      Paint()..color = wingColor,
-      wingStroke,
-    );
-
-    // Prominent tapered flap-track canoe fairings (matching A321neo underside & B777 blueprint)
-    if (!isProp && !isFighter) {
-      final canoes = isHeavy ? 4 : 3;
-      for (int c = 1; c <= canoes; c++) {
-        final t = 0.16 + (c - 0.65) * (0.64 / canoes);
-        final cx = side * halfSpan * t;
-        final cy = wingY + dihedral * t - fuseR * 0.18;
-        final localChord = t < 0.33
-            ? rootChord + (kinkChord - rootChord) * (t / 0.33)
-            : kinkChord + (tipChord - kinkChord) * ((t - 0.33) / 0.67);
-        final cz = rootZ + sweepZ * t + localChord * 0.90;
-        canvas.drawLine(
-          local(cx, cy, cz - localChord * 0.12),
-          local(cx, cy, cz + localChord * 0.30),
-          Paint()
-            ..color = _darken(fuselage, 0.34)
-            ..strokeWidth = (2.1 * zoomFactor).clamp(1.0, 4.2)
-            ..strokeCap = StrokeCap.round,
-        );
-      }
-    }
-
-    // Authentic wingtips matching exact user references
-    if (isA380) {
-      // Iconic A380 vertical DOUBLE-SIDED wingtip fence!
-      final fH = halfSpan * 0.12;
-      _drawPathPoly(
-        canvas,
-        [
-          local(tipX, tipY - fH * 0.42, rootZ + sweepZ + tipChord * 0.15),
-          local(tipX, tipY + fH * 0.72, rootZ + sweepZ + tipChord * 0.35),
-          local(tipX, tipY + fH * 0.72, rootZ + sweepZ + tipChord * 1.15),
-          local(tipX, tipY - fH * 0.42, rootZ + sweepZ + tipChord * 0.95),
-        ],
-        Paint()..color = tail,
-        wingStroke,
-      );
-    } else if (spec.wingletStyle == 'cant' || spec.wingletStyle == 'sharklet') {
-      final wlH = halfSpan * (spec.wingletStyle == 'cant' ? 0.20 : 0.15);
-      final cantX = side * (halfSpan + wlH * 0.42);
-      final p0 = local(tipX, tipY, rootZ + sweepZ);
-      final pMid = local(side * (halfSpan + wlH * 0.16), tipY + wlH * 0.45, rootZ + sweepZ + tipChord * 0.55);
-      final pTip = local(cantX, tipY + wlH, rootZ + sweepZ + tipChord * 1.28);
-      final pTrail = local(tipX, tipY, rootZ + sweepZ + tipChord);
-      final path = Path()
-        ..moveTo(p0.dx, p0.dy)
-        ..quadraticBezierTo(pMid.dx, pMid.dy, pTip.dx, pTip.dy)
-        ..lineTo(pTrail.dx, pTrail.dy)
-        ..close();
-      canvas.drawPath(path, Paint()..color = tail);
-      canvas.drawPath(path, wingStroke);
-    } else if (spec.wingletStyle == 'raked') {
-      _drawPathPoly(
-        canvas,
-        [
-          local(tipX, tipY, rootZ + sweepZ),
-          local(side * (halfSpan * 1.18), tipY + dihedral * 0.38, rootZ + sweepZ * 1.26),
-          local(side * (halfSpan * 1.18), tipY + dihedral * 0.38, rootZ + sweepZ * 1.26 + tipChord * 0.22),
-          local(tipX, tipY, rootZ + sweepZ + tipChord),
-        ],
-        Paint()..color = bodyTop,
-        wingStroke,
-      );
-    } else if (spec.wingletStyle == 'split') {
-      final wlH = halfSpan * 0.15;
-      _drawPathPoly(
-        canvas,
-        [
-          local(tipX, tipY, rootZ + sweepZ),
-          local(side * (halfSpan + wlH * 0.22), tipY + wlH, rootZ + sweepZ + tipChord * 0.9),
-          local(tipX, tipY, rootZ + sweepZ + tipChord),
-        ],
-        Paint()..color = tail,
-      );
-      _drawPathPoly(
-        canvas,
-        [
-          local(tipX, tipY, rootZ + sweepZ + tipChord * 0.4),
-          local(side * (halfSpan + wlH * 0.16), tipY - wlH * 0.55, rootZ + sweepZ + tipChord * 0.95),
-          local(tipX, tipY, rootZ + sweepZ + tipChord),
-        ],
-        Paint()..color = tail,
-      );
-    }
-
-    canvas.drawCircle(
-      local(tipX, tipY, rootZ + sweepZ + 0.02),
-      (1.3 * zoomFactor).clamp(0.9, 2.8),
-      Paint()..color = side < 0 ? Colors.redAccent : Colors.greenAccent,
-    );
-  }
-
-  // Detailed Turbofan Nacelles (metallic lip + optional blue collar + fan blade spokes + exhaust core plug)
-  final engR = math.max(0.08, (spec.engineDiameterM * 0.5) * uPerM * 1.16);
-  void drawEngine(double ex, double ey, double ez) {
-    final front = local(ex, ey, ez - engR * 1.32);
-    final collarPt = local(ex, ey, ez - engR * 0.72);
-    final back = local(ex, ey, ez + engR * 1.35);
-    final plugPt = local(ex, ey, ez + engR * 1.85);
-    final rPx = (engR * 8.6 * zoomFactor).clamp(2.2, 20.0);
-
-    // Pylon strut joining wing
-    canvas.drawLine(
-      local(ex, ey + engR * 0.65, ez),
-      local(ex, ey + engR * 1.75, ez + engR * 0.7),
-      Paint()
-        ..color = _darken(fuselage, 0.22)
-        ..strokeWidth = (rPx * 0.34).clamp(1.2, 5.0),
-    );
-    // Exhaust core cone plug
-    canvas.drawLine(
-      back,
-      plugPt,
-      Paint()
-        ..color = const Color(0xFF334155)
-        ..strokeWidth = rPx * 0.9
-        ..strokeCap = StrokeCap.round,
-    );
-    // Outer cowling body
-    canvas.drawLine(
-      front,
-      back,
-      Paint()
-        ..color = _darken(fuselage, 0.08)
-        ..strokeWidth = rPx * 1.86
-        ..strokeCap = StrokeCap.round,
-    );
-    if (engineCollar != null) {
-      canvas.drawCircle(collarPt, rPx * 0.96, Paint()..color = engineCollar);
-    }
-    // Exhaust ring
-    canvas.drawCircle(
-      back,
-      rPx * (spec.chevrons ? 0.76 : 0.64),
-      Paint()..color = spec.chevrons ? const Color(0xFF475569) : const Color(0xFF1F2937),
-    );
-    // Metallic rounded intake lip + dark throat + radial fan blades + spiral white spinner
-    canvas.drawCircle(front, rPx * 0.96, Paint()..color = const Color(0xFFE5E7EB));
-    canvas.drawCircle(front, rPx * 0.74, Paint()..color = const Color(0xFF0B1220));
-    final bladeP = Paint()
-      ..color = const Color(0xFF64748B)
-      ..strokeWidth = (rPx * 0.1).clamp(0.5, 1.5);
-    for (int i = 0; i < 8; i++) {
-      final a = (i / 8) * math.pi * 2;
-      canvas.drawLine(
-        front,
-        front + Offset(math.cos(a) * rPx * 0.72, math.sin(a) * rPx * 0.72),
-        bladeP,
-      );
-    }
-    canvas.drawCircle(front, rPx * 0.22, Paint()..color = const Color(0xFF0F172A));
-    canvas.drawCircle(front, rPx * 0.1, Paint()..color = Colors.white);
-    if (spec.engineType == 'turboprop') {
-      canvas.drawLine(
-        local(ex - engR * 2.2, ey, ez - engR * 1.45),
-        local(ex + engR * 2.2, ey, ez - engR * 1.45),
-        Paint()
-          ..color = const Color(0xFFF3F4F6)
-          ..strokeWidth = (1.6 * zoomFactor).clamp(1.0, 3.0),
-      );
-    }
-  }
-
-  if (spec.engineMount == 'underwing') {
-    final stations = spec.engineCount == 4 ? const [-0.62, -0.32, 0.32, 0.62] : const [-0.33, 0.33];
-    for (final rel in stations) {
-      final fwd = spec.engineCount == 4 ? (rel.abs() < 0.4 ? -engR * 0.55 : -engR * 0.15) : -engR * 0.35;
-      drawEngine(
-        rel * halfSpan,
-        wingY + dihedral * rel.abs() - engR * 1.24,
-        rootZ + sweepZ * rel.abs() + fwd,
-      );
-    }
-  } else if (spec.engineMount == 'trijet') {
-    drawEngine(-0.35 * halfSpan, wingY - engR * 1.22, rootZ + sweepZ * 0.35 - engR * 0.2);
-    drawEngine(0.35 * halfSpan, wingY - engR * 1.22, rootZ + sweepZ * 0.35 - engR * 0.2);
-    drawEngine(0, fuseBaseY + fuseR * 1.15, len * 0.35);
-  } else if (spec.engineMount == 'rear') {
-    for (final side in const [-1.0, 1.0]) {
-      drawEngine(side * (fuseR + engR * 0.9), fuseBaseY + fuseR * 0.28, len * 0.26);
-    }
-  }
-
-  // Sculpted per-type fuselage hull (B777 chisel tailcone, A350 drooping nose, A380 oval double-deck, B747 smooth hump)
-  final noseY = isA350 ? fuseBaseY - fuseR * 0.22 : (isB747 ? fuseBaseY - fuseR * 0.20 : fuseBaseY - fuseR * 0.12);
-  final tailY = isB777 ? fuseBaseY + fuseR * 0.28 : fuseBaseY + fuseR * 0.24;
-  final noseTip = local(0, noseY, -len * (isA350 ? 0.55 : 0.54));
-  final tailTip = local(0, tailY, len * 0.54);
-  final deckBoost = isA380 ? 1.22 : 1.0;
-
-  final hullLeft = [
-    noseTip,
-    local(-fuseR * 0.60, fuseBaseY, -len * 0.42),
-    local(-fuseR, fuseBaseY, -len * 0.22),
-    local(-fuseR, fuseBaseY, len * 0.24),
-    local(-fuseR * (isB777 ? 0.32 : 0.55), fuseBaseY + fuseR * 0.12, len * 0.44),
-    tailTip,
-  ];
-  final hullRight = [
-    noseTip,
-    local(fuseR * 0.60, fuseBaseY, -len * 0.42),
-    local(fuseR, fuseBaseY, -len * 0.22),
-    local(fuseR, fuseBaseY, len * 0.24),
-    local(fuseR * (isB777 ? 0.32 : 0.55), fuseBaseY + fuseR * 0.12, len * 0.44),
-    tailTip,
-  ];
-  _drawPathPoly(canvas, [...hullLeft, ...hullRight.reversed], Paint()..color = bodyTop, wingStroke);
-
-  // Shaded belly + optional upper-deck painted crown (e.g., KLM sky-blue B747 upper deck!)
-  canvas.drawLine(
-    local(0, fuseBaseY - fuseR * 0.42, -len * 0.42),
-    local(0, fuseBaseY - fuseR * 0.30, len * 0.38),
-    Paint()
-      ..color = bodyShade.withOpacity(0.55)
-      ..strokeWidth = (fuseR * 9.5 * zoomFactor).clamp(1.6, 12.0)
-      ..strokeCap = StrokeCap.round,
-  );
-  if (upperFuselage != null && !isFighter && !isProp) {
-    final capPts = isB747
-        ? [
-            noseTip,
-            local(0, fuseBaseY + fuseR * 0.55, -len * 0.42),
-            local(0, fuseBaseY + fuseR * 1.48, -len * 0.30),
-            local(0, fuseBaseY + fuseR * 1.48, -len * 0.16),
-            local(0, fuseBaseY + fuseR * 1.05, 0.0),
-            local(0, fuseBaseY + fuseR * 0.92, len * 0.34),
-            local(0, fuseBaseY + fuseR * 0.26, len * 0.48),
-            local(0, fuseBaseY + fuseR * 0.08, -len * 0.42),
-          ]
-        : [
-            local(0, fuseBaseY + fuseR * 0.2, -len * 0.42),
-            local(0, fuseBaseY + fuseR * 0.98 * deckBoost, -len * 0.24),
-            local(0, fuseBaseY + fuseR * 0.98 * deckBoost, len * 0.24),
-            local(0, fuseBaseY + fuseR * 0.2, len * 0.42),
-          ];
-    _drawPathPoly(canvas, capPts, Paint()..color = upperFuselage);
-  } else if (isA380) {
-    // Full-length oval double-deck upper crown
-    _drawPathPoly(
-      canvas,
-      [
-        local(0, fuseBaseY + fuseR * 0.4, -len * 0.42),
-        local(0, fuseBaseY + fuseR * 1.42, -len * 0.30),
-        local(0, fuseBaseY + fuseR * 1.48, len * 0.22),
-        local(0, fuseBaseY + fuseR * 0.85, len * 0.42),
-        local(0, fuseBaseY + fuseR * 0.3, len * 0.35),
-      ],
-      Paint()..color = bodyTop,
-      wingStroke,
-    );
-  } else if (isB747) {
-    // Smooth aerodynamic B747 hump fairing (NO blunt cylinder edge!)
-    _drawPathPoly(
-      canvas,
-      [
-        local(0, fuseBaseY + fuseR * 0.35, -len * 0.42),
-        local(0, fuseBaseY + fuseR * 1.42, -len * 0.32),
-        local(0, fuseBaseY + fuseR * 1.44, -len * 0.14),
-        local(0, fuseBaseY + fuseR * 0.82, len * 0.04),
-        local(0, fuseBaseY + fuseR * 0.35, len * 0.04),
-      ],
-      Paint()..color = bodyTop,
-      wingStroke,
-    );
-  }
-
-  // Cheatline stripe & twin rows of crisp cabin windows (upper + lower deck!)
-  canvas.drawLine(
-    local(0, fuseBaseY + fuseR * 0.08, -len * 0.36),
-    local(0, fuseBaseY + fuseR * 0.08, len * 0.34),
-    Paint()
-      ..color = stripe
-      ..strokeWidth = (1.6 * zoomFactor).clamp(0.9, 3.6),
-  );
-  if (!isFighter && !isProp) {
-    final winPaint = Paint()..color = const Color(0xFF0F172A).withOpacity(0.8);
-    for (double t = -0.30; t <= 0.28; t += 0.055) {
-      canvas.drawCircle(local(-fuseR * 0.94, fuseBaseY + fuseR * 0.30, len * t), (0.85 * zoomFactor).clamp(0.5, 1.9), winPaint);
-      canvas.drawCircle(local(fuseR * 0.94, fuseBaseY + fuseR * 0.30, len * t), (0.85 * zoomFactor).clamp(0.5, 1.9), winPaint);
-      if (isA380 || (isB747 && t >= -0.30 && t <= -0.10)) {
-        canvas.drawCircle(local(-fuseR * 0.78, fuseBaseY + fuseR * 0.92, len * t), (0.8 * zoomFactor).clamp(0.45, 1.75), winPaint);
-        canvas.drawCircle(local(fuseR * 0.78, fuseBaseY + fuseR * 0.92, len * t), (0.8 * zoomFactor).clamp(0.45, 1.75), winPaint);
-      }
-    }
-  }
-
-  // Cockpit windshield + iconic wrap-around A350/A339/A320neo black bandit mask
-  final cockZ = isB747 ? -len * 0.36 : -len * 0.42;
-  final cockY = isB747 ? fuseBaseY + fuseR * 1.15 : fuseBaseY + fuseR * (isA380 ? 0.80 : 0.44);
-  if (spec.cockpitMask) {
-    for (final side in const [-1.0, 1.0]) {
-      canvas.drawLine(
-        local(side * fuseR * 0.76, cockY - fuseR * 0.02, cockZ + len * 0.032),
-        local(0, cockY + fuseR * 0.06, cockZ - len * 0.012),
-        Paint()
-          ..color = const Color(0xFF080B12)
-          ..strokeWidth = (4.0 * zoomFactor).clamp(2.4, 9.2)
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  } else {
-    canvas.drawLine(
-      local(-fuseR * 0.52, cockY, cockZ + len * 0.02),
-      local(fuseR * 0.52, cockY, cockZ + len * 0.02),
-      Paint()
-        ..color = const Color(0xFF0F172A)
-        ..strokeWidth = (2.6 * zoomFactor).clamp(1.5, 5.6)
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  // Vertical tail fin(s) with smooth dorsal root fillet
-  if (spec.tailType == 'twin-fin') {
-    for (final side in const [-1.0, 1.0]) {
-      _drawPathPoly(
-        canvas,
-        [
-          local(side * fuseR * 0.65, fuseBaseY + fuseR * 0.3, len * 0.28),
-          local(side * fuseR * 0.65, fuseBaseY + fuseR * 0.3, len * 0.5),
-          local(side * fuseR * 1.1, fuseBaseY + tailH, len * 0.54),
-          local(side * fuseR * 0.9, fuseBaseY + tailH * 0.9, len * 0.38),
-        ],
-        Paint()..color = tail,
-        wingStroke,
-      );
-    }
-  } else {
-    _drawPathPoly(
-      canvas,
-      [
-        local(0, fuseBaseY + fuseR * 0.42, len * 0.20),
-        local(0, fuseBaseY + fuseR * 0.55, len * 0.30),
-        local(0, fuseBaseY + tailH * 0.96, len * 0.40),
-        local(0, fuseBaseY + tailH, len * 0.56),
-        local(0, fuseBaseY + fuseR * 0.28, len * 0.52),
-      ],
-      Paint()..color = tail,
-      wingStroke,
-    );
-  }
-
-  if (selected) {
-    canvas.drawCircle(
-      local(0, 0.1, 0),
-      18 * zoomFactor,
-      Paint()
-        ..color = Colors.amberAccent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
-    );
-  }
+  const _FlightBadgeInfo({
+    required this.pos,
+    required this.text,
+    required this.accent,
+    required this.selected,
+  });
 }
 
 class _AircraftModelInspectorSheet extends StatefulWidget {
@@ -2050,8 +1678,8 @@ class _AircraftModelInspectorSheetState extends State<_AircraftModelInspectorShe
 
   static const _showcaseTypes = [
     'A359', 'B77W', 'B748', 'A21N', 'A388', 'A35K', 'B744', 'B789',
-    'A339', 'A20N', 'B38M', 'B738', 'MD11', 'CRJ9', 'E190', 'AT76',
-    'F18', 'C172', 'H145',
+    'A339', 'A20N', 'B38M', 'B738', 'MD11', 'C17', 'CRJ9', 'E190',
+    'AT76', 'F35', 'F18', 'C172', 'H145',
   ];
 
   @override
@@ -2259,8 +1887,9 @@ class _StandaloneAircraftPainter extends CustomPainter {
     );
 
     final maxDim = math.max(spec.lengthM, spec.wingspanM);
-    final uPerM = (4.2 / maxDim) * zoom;
-    final scale = math.min(size.width, size.height) * 0.145;
+    final unitScale = 4.6 / maxDim;
+    final scale = math.min(size.width, size.height) * 0.165 * zoom;
+    final center = Offset(size.width / 2, size.height * 0.56);
     final cy = math.cos(yaw);
     final sy = math.sin(yaw);
     final cp = math.cos(pitch);
@@ -2272,19 +1901,26 @@ class _StandaloneAircraftPainter extends CustomPainter {
       final ry = y * cp - rz * sp;
       final depth = y * sp + rz * cp + 12.0;
       final persp = 11.0 / depth.clamp(3.0, 40.0);
-      return Offset(size.width / 2 + rx * scale * persp, size.height * 0.56 - ry * scale * persp);
+      return Offset(center.dx + rx * scale * persp, center.dy - ry * scale * persp);
     }
 
-    // Subtle studio grid
+    // Subtle studio reference grid
     final gridP = Paint()
-      ..color = const Color(0xFF6B7280).withOpacity(0.28)
+      ..color = const Color(0xFF6B7280).withValues(alpha: 0.28)
       ..strokeWidth = 0.8;
     for (int g = -4; g <= 4; g++) {
-      canvas.drawLine(project(g.toDouble(), -0.05, -4), project(g.toDouble(), -0.05, 4), gridP);
-      canvas.drawLine(project(-4, -0.05, g.toDouble()), project(4, -0.05, g.toDouble()), gridP);
+      canvas.drawLine(project(g.toDouble(), -0.02, -4), project(g.toDouble(), -0.02, 4), gridP);
+      canvas.drawLine(project(-4, -0.02, g.toDouble()), project(4, -0.02, g.toDouble()), gridP);
     }
 
-    // Showcase liveries matching user's 5 reference photos
+    // Soft ground contact shadow under model
+    final sc = project(0, 0, 0);
+    canvas.drawOval(
+      Rect.fromCenter(center: sc, width: scale * 2.8, height: scale * 1.1),
+      Paint()..color = Colors.black.withValues(alpha: 0.28),
+    );
+
+    // Showcase liveries matching Web inspector
     Color tailColor = const Color(0xFF1E293B);
     Color stripeColor = const Color(0xFF334155);
     Color? collar;
@@ -2310,62 +1946,64 @@ class _StandaloneAircraftPainter extends CustomPainter {
       fuselageColor = const Color(0xFFE5E7EB);
       tailColor = const Color(0xFFD1D5DB);
       stripeColor = const Color(0xFF4B5563);
+    } else if (spec.typeCode == 'C17') {
+      fuselageColor = const Color(0xFF64748B);
+      tailColor = const Color(0xFF475569);
+      stripeColor = const Color(0xFF334155);
+    } else if (spec.engineType == 'fighter') {
+      fuselageColor = const Color(0xFF64748B);
+      tailColor = const Color(0xFF334155);
+      stripeColor = const Color(0xFF1E293B);
     }
 
+    final scene = Mesh3D();
     final onStand = mode == 'stand';
     if (onStand) {
       final isSilver = spec.typeCode == 'A388' || spec.typeCode == 'B77W' || spec.typeCode == 'A21N';
-      final baseTop = isSilver ? const Color(0xFFCBD5E1) : const Color(0xFF5C1720);
-      final baseSide = isSilver ? const Color(0xFF94A3B8) : const Color(0xFF3D0E14);
-      // Beveled pedestal base
-      _drawPathPoly(
-        canvas,
-        [project(-0.85, 0, -0.55), project(0.85, 0, -0.55), project(1.05, 0, 1.05), project(-1.05, 0, 1.05)],
-        Paint()..color = baseSide,
-      );
-      _drawPathPoly(
-        canvas,
-        [project(-0.72, 0.22, -0.42), project(0.72, 0.22, -0.42), project(0.88, 0.22, 0.88), project(-0.88, 0.22, 0.88)],
-        Paint()..color = baseTop,
-      );
-      // Swept curved brushed-aluminum stand arm
-      final p0 = project(0, 0.20, 0.55);
-      final p1 = project(0, 0.72, 0.28);
-      final p2 = project(0, 1.12, -0.05);
-      final arm = Path()
-        ..moveTo(p0.dx, p0.dy)
-        ..quadraticBezierTo(p1.dx, p1.dy, p2.dx, p2.dy);
-      canvas.drawPath(
-        arm,
-        Paint()
-          ..color = const Color(0xFFD4DBE3)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7.0 * zoom.clamp(0.7, 1.5)
-          ..strokeCap = StrokeCap.round,
-      );
+      final baseTop = isSilver ? const Color(0xFFE2E8F0) : const Color(0xFF6B1D28);
+      final baseSide = isSilver ? const Color(0xFF94A3B8) : const Color(0xFF3F0F16);
+      // 3D stepped museum plinth + curved brushed-aluminum stand arm
+      scene.addBox(0, 0.08, 0.20, 1.55, 0.16, 1.45, baseSide,
+          topColor: baseTop, sideColor: baseSide, frontColor: baseSide, shininess: 0.30);
+      scene.addBox(0, 0.20, 0.20, 1.18, 0.08, 1.08, baseTop,
+          topColor: baseTop, sideColor: baseSide, frontColor: baseSide, shininess: 0.35);
+      scene.addCylinderY(0, 0.44, 0.32, 0.08, 0.11, 0.44, const Color(0xFFD4DBE3),
+          segs: 10, rotX: 0.35, shininess: 0.55);
+      scene.addCylinderY(0, 0.80, 0.12, 0.06, 0.08, 0.46, const Color(0xFFE2E8F0),
+          segs: 10, rotX: 0.50, shininess: 0.60);
     }
 
-    _paintDetailedAircraft(
-      canvas,
-      (lx, ly, lz) {
-        if (!onStand) return project(lx, ly, lz);
-        // Gentle +7° museum display takeoff pitch!
-        const pRad = 0.12;
-        final cp2 = math.cos(pRad), sp2 = math.sin(pRad);
-        return project(lx, ly * cp2 - lz * sp2 + 1.02, ly * sp2 + lz * cp2);
-      },
+    final acMesh = AircraftMeshBuilder.getCached(
       spec: spec,
-      fuselage: fuselageColor,
-      tail: tailColor,
-      stripe: stripeColor,
-      selected: false,
-      uPerM: uPerM,
-      zoomFactor: 1.9 * zoom,
-      drawGroundShadow: true,
-      shadowCenter: () => project(0, 0.0, 0),
-      showGear: mode != 'flight',
+      fuselageColor: fuselageColor,
+      tailColor: tailColor,
+      stripeColor: stripeColor,
+      bellyColor: const Color(0xFFCBD5E1),
+      engineColor: fuselageColor,
       engineCollar: collar,
       upperFuselage: upper,
+      unitScale: unitScale,
+      showGear: mode != 'flight',
+      detail: MeshDetail.high,
+    );
+
+    scene.addMesh(
+      acMesh,
+      offset: onStand ? const V3(0, 0.96, 0) : const V3(0, 0.02, 0),
+      rotX: onStand ? 0.12 : 0.0,
+    );
+
+    Scene3DRenderer.render(
+      canvas,
+      mesh: scene,
+      center: center,
+      scale: scale,
+      yaw: yaw,
+      pitch: pitch,
+      camDist: 12.0,
+      focal: 11.0,
+      ambient: 0.44,
+      seamFixStroke: 0.50,
     );
   }
 

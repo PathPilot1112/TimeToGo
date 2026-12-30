@@ -368,9 +368,17 @@ class _PassesScreenState extends State<PassesScreen> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   value: _originIata,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Origin', border: OutlineInputBorder()),
                   items: kAirports
-                      .map((a) => DropdownMenuItem(value: a.iata, child: Text('${a.iata} · ${a.city}')))
+                      .map((a) => DropdownMenuItem(
+                            value: a.iata,
+                            child: Text(
+                              '${a.iata} · ${a.city}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
                       .toList(),
                   onChanged: (v) => setState(() => _originIata = v ?? _originIata),
                 ),
@@ -379,9 +387,17 @@ class _PassesScreenState extends State<PassesScreen> {
               Expanded(
                 child: DropdownButtonFormField<String>(
                   value: _destIata,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Destination', border: OutlineInputBorder()),
                   items: kAirports
-                      .map((a) => DropdownMenuItem(value: a.iata, child: Text('${a.iata} · ${a.city}')))
+                      .map((a) => DropdownMenuItem(
+                            value: a.iata,
+                            child: Text(
+                              '${a.iata} · ${a.city}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
                       .toList(),
                   onChanged: (v) => setState(() => _destIata = v ?? _destIata),
                 ),

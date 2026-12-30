@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../models/globe_aircraft.dart';
+import '../../utils/aircraft_shapes.dart';
 import 'world_geo_data.dart';
 
 class ProjectedPoint {
@@ -201,128 +202,23 @@ class NativeEarthGlobePainter extends CustomPainter {
 
   // Reusable Path objects to minimize GC churn across frames.
   final Path _scratchPath = Path();
-  // Narrowbody jet (A320 / B737)
-  final Path _planePath = Path()
-    ..moveTo(9.0, 0.0)
-    ..lineTo(2.0, -1.5)
-    ..lineTo(-1.9, -7.6)
-    ..lineTo(-3.6, -7.6)
-    ..lineTo(-1.6, -1.5)
-    ..lineTo(-6.2, -1.0)
-    ..lineTo(-8.0, -3.4)
-    ..lineTo(-9.2, -3.4)
-    ..lineTo(-8.0, 0.0)
-    ..lineTo(-9.2, 3.4)
-    ..lineTo(-8.0, 3.4)
-    ..lineTo(-6.2, 1.0)
-    ..lineTo(-1.6, 1.5)
-    ..lineTo(-3.6, 7.6)
-    ..lineTo(-1.9, 7.6)
-    ..lineTo(2.0, 1.5)
-    ..close();
-  // Super/Quad heavy (A380 / 747 / A340) with wide swept wings
-  final Path _quadPath = Path()
-    ..moveTo(10.5, 0.0)
-    ..lineTo(3.2, -2.0)
-    ..lineTo(-2.4, -10.8)
-    ..lineTo(-4.8, -10.8)
-    ..lineTo(-1.8, -2.1)
-    ..lineTo(-7.2, -1.3)
-    ..lineTo(-9.4, -4.6)
-    ..lineTo(-10.8, -4.6)
-    ..lineTo(-9.2, 0.0)
-    ..lineTo(-10.8, 4.6)
-    ..lineTo(-9.4, 4.6)
-    ..lineTo(-7.2, 1.3)
-    ..lineTo(-1.8, 2.1)
-    ..lineTo(-4.8, 10.8)
-    ..lineTo(-2.4, 10.8)
-    ..lineTo(3.2, 2.0)
-    ..close();
-  // Wide twin (A350 / B777 / B787 / A330)
-  final Path _wideTwinPath = Path()
-    ..moveTo(9.8, 0.0)
-    ..lineTo(2.6, -1.8)
-    ..lineTo(-2.2, -9.4)
-    ..lineTo(-4.1, -9.4)
-    ..lineTo(-1.7, -1.8)
-    ..lineTo(-6.8, -1.1)
-    ..lineTo(-8.7, -4.0)
-    ..lineTo(-10.0, -4.0)
-    ..lineTo(-8.6, 0.0)
-    ..lineTo(-10.0, 4.0)
-    ..lineTo(-8.7, 4.0)
-    ..lineTo(-6.8, 1.1)
-    ..lineTo(-1.7, 1.8)
-    ..lineTo(-4.1, 9.4)
-    ..lineTo(-2.2, 9.4)
-    ..lineTo(2.6, 1.8)
-    ..close();
-  // Straight-wing prop / regional (ATR / Dash 8 / Cessna)
-  final Path _propPath = Path()
-    ..moveTo(7.4, 0.0)
-    ..lineTo(2.0, -1.2)
-    ..lineTo(1.8, -6.8)
-    ..lineTo(0.2, -6.8)
-    ..lineTo(-0.4, -1.2)
-    ..lineTo(-5.2, -0.8)
-    ..lineTo(-6.6, -2.9)
-    ..lineTo(-7.4, -2.9)
-    ..lineTo(-6.8, 0.0)
-    ..lineTo(-7.4, 2.9)
-    ..lineTo(-6.6, 2.9)
-    ..lineTo(-5.2, 0.8)
-    ..lineTo(-0.4, 1.2)
-    ..lineTo(0.2, 6.8)
-    ..lineTo(1.8, 6.8)
-    ..lineTo(2.0, 1.2)
-    ..close();
-  // Delta fighter
-  final Path _fighterPath = Path()
-    ..moveTo(8.5, 0.0)
-    ..lineTo(1.8, -1.4)
-    ..lineTo(-4.4, -6.2)
-    ..lineTo(-5.6, -5.2)
-    ..lineTo(-5.2, -2.0)
-    ..lineTo(-7.4, -2.6)
-    ..lineTo(-7.8, 0.0)
-    ..lineTo(-7.4, 2.6)
-    ..lineTo(-5.2, 2.0)
-    ..lineTo(-5.6, 5.2)
-    ..lineTo(-4.4, 6.2)
-    ..lineTo(1.8, 1.4)
-    ..close();
-  // Helicopter silhouette
-  final Path _heliPath = Path()
-    ..moveTo(5.0, 0.0)
-    ..lineTo(2.2, -1.8)
-    ..lineTo(-1.0, -1.6)
-    ..lineTo(-6.6, -0.5)
-    ..lineTo(-7.6, -1.8)
-    ..lineTo(-8.2, -1.8)
-    ..lineTo(-7.8, 0.0)
-    ..lineTo(-8.2, 1.8)
-    ..lineTo(-7.6, 1.8)
-    ..lineTo(-6.6, 0.5)
-    ..lineTo(-1.0, 1.6)
-    ..lineTo(2.2, 1.8)
-    ..close();
-
   Path _shapeForCategory(String category) {
     switch (category) {
       case 'super':
+        return buildWebAircraftPath(AircraftCategory.a380);
       case 'quad':
-        return _quadPath;
+        return buildWebAircraftPath(AircraftCategory.quadHeavy);
       case 'heavy':
-        return _wideTwinPath;
+        return buildWebAircraftPath(AircraftCategory.wideTwin);
+      case 'small':
       case 'regional':
-        return _propPath;
+        return buildWebAircraftPath(AircraftCategory.small);
       case 'military':
-        return _fighterPath;
+        return buildWebAircraftPath(AircraftCategory.military);
       case 'heli':
-        return _heliPath;
+        return buildWebAircraftPath(AircraftCategory.heli);
       default:
-        return _planePath;
+        return buildWebAircraftPath(AircraftCategory.narrowJet);
     }
   }
 
@@ -820,17 +716,17 @@ class NativeEarthGlobePainter extends CustomPainter {
       }
 
       final catScale = ac.category == 'super'
-          ? 1.04
+          ? 0.78
           : (ac.category == 'quad'
-              ? 0.96
+              ? 0.72
               : (ac.category == 'heavy'
-                  ? 0.92
-                  : (ac.category == 'regional' || ac.category == 'heli' ? 0.74 : 0.84)));
+                  ? 0.68
+                  : (ac.category == 'small' || ac.category == 'regional' || ac.category == 'heli' ? 0.58 : 0.62)));
       final scale = catScale * (0.80 + camZoom * 0.14).clamp(0.72, 1.34);
 
       canvas.save();
       canvas.translate(p.x, p.y);
-      canvas.rotate(angle);
+      canvas.rotate(angle + math.pi / 2);
       canvas.scale(scale);
       markerPaint.color = ac.onGround
           ? const Color(0xFFCBD5E1)
@@ -886,8 +782,8 @@ class NativeEarthGlobePainter extends CustomPainter {
       );
       canvas.save();
       canvas.translate(selectedPt.x, selectedPt.y);
-      canvas.rotate(angle);
-      canvas.scale(1.26);
+      canvas.rotate(angle + math.pi / 2);
+      canvas.scale(0.94);
       final shape = _shapeForCategory(selectedAc.category);
       canvas.drawPath(shape, Paint()..color = const Color(0xFF38BDF8));
       canvas.drawPath(

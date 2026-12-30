@@ -136,7 +136,7 @@ class GlobeController extends ChangeNotifier {
       final batch = await _repository.fetchGlobalLive(
         bounds: null,
         metaByIcao: metaByIcao,
-        maxHubs: 10,
+        maxHubs: 20,
       );
       _applyLiveBatch(batch);
     } catch (e) {
@@ -194,13 +194,34 @@ class GlobeController extends ChangeNotifier {
         _byId[fresh.id] = fresh;
       }
     }
-    // Trim stale contacts only if cache grows huge on long sessions
-    if (_byId.length > 1400) {
-      final sorted = _byId.values.toList()
-        ..sort((a, b) => b.lastContactSec.compareTo(a.lastContactSec));
+    // Trim stale contacts conservatively with global spatial balance so every continent remains populated
+    if (_byId.length > 5000) {
+      final buckets = <int, List<GlobeAircraft>>{};
+      for (final ac in _byId.values) {
+        final latBin = ((ac.latitude + 90.0) / 15.0).floor().clamp(0, 11);
+        final lonBin = ((ac.longitude + 180.0) / 15.0).floor().clamp(0, 23);
+        (buckets[latBin * 24 + lonBin] ??= <GlobeAircraft>[]).add(ac);
+      }
+      for (final list in buckets.values) {
+        list.sort((a, b) => b.lastContactSec.compareTo(a.lastContactSec));
+      }
+      final kept = <GlobeAircraft>[];
+      var layer = 0;
+      while (kept.length < 4200) {
+        var added = false;
+        for (final list in buckets.values) {
+          if (layer < list.length) {
+            kept.add(list[layer]);
+            added = true;
+            if (kept.length >= 4200) break;
+          }
+        }
+        if (!added) break;
+        layer++;
+      }
       _byId
         ..clear()
-        ..addEntries(sorted.take(1000).map((e) => MapEntry(e.id, e)));
+        ..addEntries(kept.map((e) => MapEntry(e.id, e)));
     }
     _aircraft = List<GlobeAircraft>.unmodifiable(_byId.values);
     _activeProvider = batch.provider;

@@ -347,23 +347,37 @@ class OpenSkyService {
       final params = <String, String>{'limit': '200'};
       if (icao24 != null && icao24.isNotEmpty) {
         params['hex'] = icao24.toUpperCase();
-      } else if (bounds != null) {
-        params['bounds'] =
-            '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}';
+      }
+      final queryZones = <String>[];
+      if (bounds != null) {
+        queryZones.add(
+            '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}');
       } else {
-        params['bounds'] = '60.0,20.0,-15.0,60.0';
+        // Cover all inhabited continents evenly when bounds == null
+        queryZones.addAll(const [
+          '60.0,15.0,-135.0,-85.0', // North America West & Central
+          '60.0,15.0,-85.0,-45.0',  // North America East & Atlantic
+          '15.0,-55.0,-85.0,-30.0', // South America
+          '68.0,34.0,-15.0,42.0',   // Europe
+          '36.0,-36.0,-20.0,52.0',  // Africa
+          '42.0,4.0,35.0,96.0',     // West & South Asia
+          '54.0,-8.0,95.0,150.0',   // East & SE Asia
+          '0.0,-48.0,110.0,180.0',  // Oceania & Pacific
+        ]);
       }
 
-      final uri = Uri.parse('https://fr24api.flightradar24.com/api/live/flight-positions/full')
-          .replace(queryParameters: params);
       try {
-        final resp = await http.get(uri, headers: {
-          'Accept': 'application/json',
-          'Accept-Version': 'v1',
-          'Authorization': 'Bearer $_fr24ApiKey',
-          'User-Agent': _userAgent,
-        }).timeout(const Duration(seconds: 7));
-        if (resp.statusCode == 200) {
+        final zoneBatches = await Future.wait(queryZones.map((zb) async {
+          final p = Map<String, String>.from(params)..['bounds'] = zb;
+          final uri = Uri.parse('https://fr24api.flightradar24.com/api/live/flight-positions/full')
+              .replace(queryParameters: p);
+          final resp = await http.get(uri, headers: {
+            'Accept': 'application/json',
+            'Accept-Version': 'v1',
+            'Authorization': 'Bearer $_fr24ApiKey',
+            'User-Agent': _userAgent,
+          }).timeout(const Duration(seconds: 7));
+          if (resp.statusCode != 200) return const <AircraftState>[];
           final body = jsonDecode(resp.body) as Map<String, dynamic>;
           final rows = (body['data'] as List<dynamic>?) ?? const [];
           final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -403,82 +417,127 @@ class OpenSkyService {
               typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
             ));
           }
+          return out;
+        }));
+        final mergedApi = <String, AircraftState>{};
+        for (final batch in zoneBatches) {
+          for (final ac in batch) {
+            mergedApi[ac.icao24] = ac;
+          }
+        }
+        if (mergedApi.isNotEmpty) {
           _recordSuccess('flightradar24',
               status: 200, latencyMs: DateTime.now().difference(started).inMilliseconds);
-          return out;
+          return mergedApi.values.toList();
         }
       } catch (_) {
         // Fall through to FR24 live zone feed below
       }
     }
 
-    // Keyless Flightradar24 live zone feed fallback
-    final feedBounds = bounds != null
-        ? '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}'
-        : '60.0,15.0,-15.0,60.0';
-    final feedUri = Uri.parse(
-      'https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${Uri.encodeComponent(feedBounds)}&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=0&estimated=1&maxage=14400&gliders=0&stats=0',
-    );
+    // Keyless Flightradar24 live zone feed fallback — query all continents when bounds == null
+    final feedZones = <String>[];
+    if (bounds != null) {
+      feedZones.add(
+          '${bounds.lamax.toStringAsFixed(3)},${bounds.lamin.toStringAsFixed(3)},${bounds.lomin.toStringAsFixed(3)},${bounds.lomax.toStringAsFixed(3)}');
+    } else {
+      feedZones.addAll(const [
+        '60.0,15.0,-135.0,-85.0', // North America West & Central
+        '60.0,15.0,-85.0,-45.0',  // North America East & Atlantic
+        '15.0,-55.0,-85.0,-30.0', // South America
+        '68.0,34.0,-15.0,42.0',   // Europe
+        '36.0,-36.0,-20.0,52.0',  // Africa
+        '42.0,4.0,35.0,96.0',     // West & South Asia
+        '54.0,-8.0,95.0,150.0',   // East & SE Asia
+        '0.0,-48.0,110.0,180.0',  // Oceania & Pacific
+      ]);
+    }
     try {
-      final resp = await http.get(feedUri, headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (compatible; TimeToGo/1.0)',
-      }).timeout(const Duration(seconds: 7));
+      var anyOk = false;
+      var lastStatus = 0;
+      String? retryAfter;
+      final dedup = <String, AircraftState>{};
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+      final responses = await Future.wait(feedZones.map((fb) async {
+        final feedUri = Uri.parse(
+          'https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${Uri.encodeComponent(fb)}&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=0&estimated=1&maxage=14400&gliders=0&stats=0',
+        );
+        try {
+          return await http.get(feedUri, headers: {
+            'Accept': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (compatible; TimeToGo/1.0)',
+          }).timeout(const Duration(seconds: 7));
+        } catch (_) {
+          return null;
+        }
+      }));
+
+      for (final resp in responses) {
+        if (resp == null) continue;
+        lastStatus = resp.statusCode;
+        if (resp.statusCode != 200) {
+          retryAfter ??= _parseRetryAfter(resp.headers);
+          continue;
+        }
+        anyOk = true;
+        final body = jsonDecode(resp.body) as Map<String, dynamic>;
+        for (final entry in body.entries) {
+          final v = entry.value;
+          if (entry.key.length < 6 || v is! List || v.length < 16) continue;
+          final hex = (v[0] as String? ?? '').trim().toLowerCase();
+          final lat = (v[1] as num?)?.toDouble();
+          final lon = (v[2] as num?)?.toDouble();
+          if (hex.isEmpty || lat == null || lon == null) continue;
+          if (icao24 != null && icao24.isNotEmpty && hex != icao24.toLowerCase()) continue;
+          final altFt = (v[4] as num?)?.toDouble();
+          final gsKn = (v[5] as num?)?.toDouble();
+          final sqk = (v[6] as String?)?.trim();
+          final typeCode = (v[8] as String?)?.trim().toUpperCase();
+          final reg = (v[9] as String?)?.trim();
+          final tsSec = (v[10] as num?)?.toInt() ?? nowSec;
+          final onGround = v[14] == 1 || v[14] == true;
+          final vsFpm = (v[15] as num?)?.toDouble();
+          final cs = (v[16] as String?)?.trim();
+          final airline = v.length > 18 ? (v[18] as String?)?.trim().toUpperCase() : null;
+          dedup[hex] = AircraftState(
+            icao24: hex,
+            callsign: (cs != null && cs.isNotEmpty) ? cs : null,
+            originCountry: (airline != null && airline.isNotEmpty) ? airline : 'FR24',
+            timePosition: tsSec,
+            lastContact: tsSec,
+            longitude: lon,
+            latitude: lat,
+            baroAltitude: onGround ? 0 : (altFt != null ? altFt * 0.3048 : null),
+            onGround: onGround,
+            velocity: gsKn != null ? gsKn * 0.514444 : null,
+            trueTrack: (v[3] as num?)?.toDouble(),
+            verticalRate: vsFpm != null ? vsFpm / 196.85 : null,
+            geoAltitude: altFt != null ? altFt * 0.3048 : null,
+            squawk: (sqk != null && sqk.isNotEmpty) ? sqk : null,
+            spi: false,
+            positionSource: 0,
+            registration: (reg != null && reg.isNotEmpty) ? reg : null,
+            typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
+          );
+        }
+      }
+
       final latency = DateTime.now().difference(started).inMilliseconds;
-      if (resp.statusCode != 200) {
+      if (!anyOk) {
         _recordFailure(
           'flightradar24',
-          status: resp.statusCode,
+          status: lastStatus == 0 ? null : lastStatus,
           latencyMs: latency,
-          retryAfterSec: _parseRetryAfter(resp.headers),
-          error: resp.statusCode == 429 ? 'Rate limit reached (HTTP 429)' : 'HTTP ${resp.statusCode}',
+          retryAfterSec: retryAfter,
+          error: lastStatus == 429
+              ? 'Rate limit reached (HTTP 429)'
+              : (lastStatus > 0 ? 'HTTP $lastStatus' : 'Request failed or timed out'),
         );
         return const [];
       }
-      final body = jsonDecode(resp.body) as Map<String, dynamic>;
-      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final out = <AircraftState>[];
-      for (final entry in body.entries) {
-        final v = entry.value;
-        if (entry.key.length < 6 || v is! List || v.length < 16) continue;
-        final hex = (v[0] as String? ?? '').trim().toLowerCase();
-        final lat = (v[1] as num?)?.toDouble();
-        final lon = (v[2] as num?)?.toDouble();
-        if (hex.isEmpty || lat == null || lon == null) continue;
-        if (icao24 != null && icao24.isNotEmpty && hex != icao24.toLowerCase()) continue;
-        final altFt = (v[4] as num?)?.toDouble();
-        final gsKn = (v[5] as num?)?.toDouble();
-        final sqk = (v[6] as String?)?.trim();
-        final typeCode = (v[8] as String?)?.trim().toUpperCase();
-        final reg = (v[9] as String?)?.trim();
-        final tsSec = (v[10] as num?)?.toInt() ?? nowSec;
-        final onGround = v[14] == 1 || v[14] == true;
-        final vsFpm = (v[15] as num?)?.toDouble();
-        final cs = (v[16] as String?)?.trim();
-        final airline = v.length > 18 ? (v[18] as String?)?.trim().toUpperCase() : null;
-        out.add(AircraftState(
-          icao24: hex,
-          callsign: (cs != null && cs.isNotEmpty) ? cs : null,
-          originCountry: (airline != null && airline.isNotEmpty) ? airline : 'FR24',
-          timePosition: tsSec,
-          lastContact: tsSec,
-          longitude: lon,
-          latitude: lat,
-          baroAltitude: onGround ? 0 : (altFt != null ? altFt * 0.3048 : null),
-          onGround: onGround,
-          velocity: gsKn != null ? gsKn * 0.514444 : null,
-          trueTrack: (v[3] as num?)?.toDouble(),
-          verticalRate: vsFpm != null ? vsFpm / 196.85 : null,
-          geoAltitude: altFt != null ? altFt * 0.3048 : null,
-          squawk: (sqk != null && sqk.isNotEmpty) ? sqk : null,
-          spi: false,
-          positionSource: 0,
-          registration: (reg != null && reg.isNotEmpty) ? reg : null,
-          typeCode: (typeCode != null && typeCode.isNotEmpty) ? typeCode : null,
-        ));
-      }
       _recordSuccess('flightradar24', status: 200, latencyMs: latency);
-      return out;
+      return dedup.values.toList();
     } catch (_) {
       _recordFailure(
         'flightradar24',
@@ -537,19 +596,30 @@ class OpenSkyService {
 
       final uris = <Uri>[];
       if (bounds == null) {
+        // Interleaved across ALL continents so small maxHubs still spans the whole globe
         const globalHubs = [
-          (40.6, -73.8),
-          (33.9, -118.4),
-          (51.4, -0.4),
-          (49.0, 10.5),
-          (25.2, 55.3),
-          (28.5, 77.2),
-          (13.0, 77.6),
-          (1.35, 103.9),
-          (35.6, 139.7),
-          (-33.9, 151.1),
+          (40.6, -73.8),   // NA East (New York)
+          (51.4, -0.4),    // Europe West (London)
+          (25.2, 55.3),    // Middle East (Dubai)
+          (35.6, 139.7),   // East Asia (Tokyo)
+          (-23.4, -46.5),  // South America (Sao Paulo)
+          (-26.1, 28.2),   // Africa South (Johannesburg)
+          (28.5, 77.2),    // South Asia (Delhi)
+          (-33.9, 151.1),  // Oceania (Sydney)
+          (33.9, -118.4),  // NA West (Los Angeles)
+          (1.35, 103.9),   // SE Asia (Singapore)
+          (41.9, -87.9),   // NA Central (Chicago)
+          (49.0, 10.5),    // Europe Central (Frankfurt/Munich)
+          (30.1, 31.4),    // Africa North (Cairo)
+          (22.3, 113.9),   // East Asia South (Hong Kong)
+          (4.7, -74.1),    // South America North (Bogota)
+          (13.0, 77.6),    // South Asia South (Bengaluru)
+          (40.4, -3.6),    // Europe South (Madrid)
+          (9.0, 38.8),     // Africa East (Addis Ababa)
+          (37.5, 126.4),   // East Asia North (Seoul)
+          (32.9, -97.0),   // NA South-Central (Dallas)
         ];
-        final limit = maxHubs ?? (id == 'adsb.fi' ? 2 : globalHubs.length);
+        final limit = id == 'adsb.fi' ? math.min(maxHubs ?? 3, 4) : (maxHubs ?? globalHubs.length);
         for (final hub in globalHubs.take(limit)) {
           uris.add(buildSpatialUri(hub.$1, hub.$2, 250));
         }
@@ -874,7 +944,38 @@ class OpenSkyService {
         return (b.baroAltitude ?? 0).compareTo(a.baroAltitude ?? 0);
       });
 
-    final capped = parsed.length > 3500 ? parsed.sublist(0, 3500) : parsed;
+    final List<AircraftState> capped;
+    if (bounds == null && parsed.length > 4800) {
+      // Round-robin across 15°x15° geographic grid cells so dense Europe/US
+      // never crowds out South America, Africa, East Asia, or Oceania.
+      final buckets = <int, List<AircraftState>>{};
+      for (final ac in parsed) {
+        final lat = ac.latitude ?? 0.0;
+        final lon = ac.longitude ?? 0.0;
+        final latBin = ((lat + 90.0) / 15.0).floor().clamp(0, 11);
+        final lonBin = ((lon + 180.0) / 15.0).floor().clamp(0, 23);
+        final key = latBin * 24 + lonBin;
+        (buckets[key] ??= <AircraftState>[]).add(ac);
+      }
+      final balanced = <AircraftState>[];
+      var layer = 0;
+      while (balanced.length < 4800) {
+        var addedInPass = false;
+        for (final list in buckets.values) {
+          if (layer < list.length) {
+            balanced.add(list[layer]);
+            addedInPass = true;
+            if (balanced.length >= 4800) break;
+          }
+        }
+        if (!addedInPass) break;
+        layer++;
+      }
+      capped = balanced;
+    } else {
+      capped = parsed.length > 4800 ? parsed.sublist(0, 4800) : parsed;
+    }
+
     return StatesResult(
       time: serverTime,
       states: capped,

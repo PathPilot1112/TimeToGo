@@ -53,37 +53,37 @@ class AircraftCategoryStyle {
 const Map<AircraftCategory, AircraftCategoryStyle> kAircraftStyles = {
   AircraftCategory.a380: AircraftCategoryStyle(
     label: 'A380 Super',
-    size: 40,
+    size: 36,
     color: Color(0xFF0B1F4D),
   ),
   AircraftCategory.quadHeavy: AircraftCategoryStyle(
     label: '4-Eng Heavy (747/A340)',
-    size: 36,
+    size: 32,
     color: Color(0xFF0B1F4D),
   ),
   AircraftCategory.wideTwin: AircraftCategoryStyle(
-    label: 'Wide-Body (A350/787/777/A330)',
-    size: 32,
+    label: 'Wide-Body (A350/787/777)',
+    size: 29,
     color: Color(0xFF0B1F4D),
   ),
   AircraftCategory.narrowJet: AircraftCategoryStyle(
     label: 'Airliner',
-    size: 25,
+    size: 24,
     color: Color(0xFF0B1F4D),
   ),
   AircraftCategory.military: AircraftCategoryStyle(
     label: 'Military',
-    size: 29,
+    size: 26,
     color: Color(0xFFB45309),
   ),
   AircraftCategory.small: AircraftCategoryStyle(
     label: 'Small / GA',
-    size: 22,
+    size: 20,
     color: Color(0xFF334155),
   ),
   AircraftCategory.heli: AircraftCategoryStyle(
     label: 'Helicopter',
-    size: 23,
+    size: 22,
     color: Color(0xFF0F766E),
   ),
 };
@@ -161,6 +161,7 @@ AircraftCategory classifyAircraft({
         type.startsWith('B73') ||
         type.startsWith('B38') ||
         type.startsWith('B39') ||
+        type.startsWith('B75') ||
         type.startsWith('E17') ||
         type.startsWith('E19') ||
         type.startsWith('BCS') ||
@@ -187,6 +188,220 @@ AircraftCategory classifyAircraft({
   }
 
   return AircraftCategory.narrowJet;
+}
+
+final Map<AircraftCategory, Path> _cachedWebAircraftPaths = {
+  for (final cat in AircraftCategory.values) cat: _createWebAircraftPath(cat),
+};
+
+/// Exact symmetric Flightradar24-style top-down aircraft paths matching the Web PWA
+/// (`src/lib/aircraftTypes.ts`), centered at (0, 0) in a 32x32 viewBox facing North (-Y).
+Path buildWebAircraftPath(AircraftCategory cat) =>
+    _cachedWebAircraftPaths[cat] ?? _cachedWebAircraftPaths[AircraftCategory.narrowJet]!;
+
+Path _polyPath(List<List<double>> pts) {
+  final p = Path()..moveTo(pts.first[0], pts.first[1]);
+  for (var i = 1; i < pts.length; i++) {
+    p.lineTo(pts[i][0], pts[i][1]);
+  }
+  p.close();
+  return p;
+}
+
+Path _createWebAircraftPath(AircraftCategory cat) {
+  switch (cat) {
+    case AircraftCategory.a380:
+      return Path()
+        ..moveTo(0, -13.6)
+        ..cubicTo(1.5, -13.2, 2.4, -10.8, 2.4, -7.5)
+        ..lineTo(2.4, -3.2)
+        ..lineTo(14.8, 3.2)
+        ..lineTo(14.8, 4.9)
+        ..lineTo(10.2, 3.8)
+        ..lineTo(10.2, 5.2)
+        ..lineTo(8.7, 5.2)
+        ..lineTo(8.7, 3.4)
+        ..lineTo(5.7, 2.6)
+        ..lineTo(5.7, 4.0)
+        ..lineTo(4.1, 4.0)
+        ..lineTo(4.1, 2.2)
+        ..lineTo(2.4, 1.8)
+        ..lineTo(2.2, 8.4)
+        ..lineTo(6.7, 11.4)
+        ..lineTo(6.7, 12.6)
+        ..lineTo(1.6, 10.9)
+        ..lineTo(0.6, 13.0)
+        ..lineTo(0, 13.5)
+        ..lineTo(-0.6, 13.0)
+        ..lineTo(-1.6, 10.9)
+        ..lineTo(-6.7, 12.6)
+        ..lineTo(-6.7, 11.4)
+        ..lineTo(-2.2, 8.4)
+        ..lineTo(-2.4, 1.8)
+        ..lineTo(-4.1, 2.2)
+        ..lineTo(-4.1, 4.0)
+        ..lineTo(-5.7, 4.0)
+        ..lineTo(-5.7, 2.6)
+        ..lineTo(-8.7, 3.4)
+        ..lineTo(-8.7, 5.2)
+        ..lineTo(-10.2, 5.2)
+        ..lineTo(-10.2, 3.8)
+        ..lineTo(-14.8, 4.9)
+        ..lineTo(-14.8, 3.2)
+        ..lineTo(-2.4, -3.2)
+        ..lineTo(-2.4, -7.5)
+        ..cubicTo(-2.4, -10.8, -1.5, -13.2, 0, -13.6)
+        ..close();
+
+    case AircraftCategory.quadHeavy:
+      return Path()
+        ..moveTo(0, -13.8)
+        ..cubicTo(1.2, -13.0, 1.9, -10.2, 1.9, -7.2)
+        ..lineTo(1.9, -3.0)
+        ..lineTo(13.8, 4.1)
+        ..lineTo(13.8, 5.4)
+        ..lineTo(9.2, 4.0)
+        ..lineTo(9.2, 5.3)
+        ..lineTo(8.0, 5.3)
+        ..lineTo(8.0, 3.6)
+        ..lineTo(5.2, 2.7)
+        ..lineTo(5.2, 4.0)
+        ..lineTo(3.9, 4.0)
+        ..lineTo(3.9, 2.3)
+        ..lineTo(1.9, 1.7)
+        ..lineTo(1.7, 9.0)
+        ..lineTo(6.0, 11.7)
+        ..lineTo(6.0, 12.8)
+        ..lineTo(1.3, 11.0)
+        ..lineTo(0.5, 13.2)
+        ..lineTo(0, 13.7)
+        ..lineTo(-0.5, 13.2)
+        ..lineTo(-1.3, 11.0)
+        ..lineTo(-6.0, 12.8)
+        ..lineTo(-6.0, 11.7)
+        ..lineTo(-1.7, 9.0)
+        ..lineTo(-1.9, 1.7)
+        ..lineTo(-3.9, 2.3)
+        ..lineTo(-3.9, 4.0)
+        ..lineTo(-5.2, 4.0)
+        ..lineTo(-5.2, 2.7)
+        ..lineTo(-8.0, 3.6)
+        ..lineTo(-8.0, 5.3)
+        ..lineTo(-9.2, 5.3)
+        ..lineTo(-9.2, 4.0)
+        ..lineTo(-13.8, 5.4)
+        ..lineTo(-13.8, 4.1)
+        ..lineTo(-1.9, -3.0)
+        ..lineTo(-1.9, -7.2)
+        ..cubicTo(-1.9, -10.2, -1.2, -13.0, 0, -13.8)
+        ..close();
+
+    case AircraftCategory.wideTwin:
+      return Path()
+        ..moveTo(0, -13.2)
+        ..cubicTo(1.1, -12.4, 1.8, -9.8, 1.8, -6.8)
+        ..lineTo(1.8, -2.4)
+        ..lineTo(12.8, 3.2)
+        ..lineTo(12.8, 4.5)
+        ..lineTo(5.6, 2.3)
+        ..lineTo(5.6, 3.5)
+        ..lineTo(4.1, 3.5)
+        ..lineTo(4.1, 1.9)
+        ..lineTo(1.8, 1.2)
+        ..lineTo(1.6, 8.6)
+        ..lineTo(5.4, 11.0)
+        ..lineTo(5.4, 12.1)
+        ..lineTo(1.1, 10.6)
+        ..lineTo(0.4, 12.7)
+        ..lineTo(0, 13.2)
+        ..lineTo(-0.4, 12.7)
+        ..lineTo(-1.1, 10.6)
+        ..lineTo(-5.4, 12.1)
+        ..lineTo(-5.4, 11.0)
+        ..lineTo(-1.6, 8.6)
+        ..lineTo(-1.8, 1.2)
+        ..lineTo(-4.1, 1.9)
+        ..lineTo(-4.1, 3.5)
+        ..lineTo(-5.6, 3.5)
+        ..lineTo(-5.6, 2.3)
+        ..lineTo(-12.8, 4.5)
+        ..lineTo(-12.8, 3.2)
+        ..lineTo(-1.8, -2.4)
+        ..lineTo(-1.8, -6.8)
+        ..cubicTo(-1.8, -9.8, -1.1, -12.4, 0, -13.2)
+        ..close();
+
+    case AircraftCategory.narrowJet:
+      return Path()
+        ..moveTo(0, -12.2)
+        ..cubicTo(0.9, -11.4, 1.5, -9.0, 1.5, -6.2)
+        ..lineTo(1.5, -1.9)
+        ..lineTo(10.6, 2.7)
+        ..lineTo(10.6, 3.9)
+        ..lineTo(4.5, 2.0)
+        ..lineTo(4.5, 3.0)
+        ..lineTo(3.4, 3.0)
+        ..lineTo(3.4, 1.6)
+        ..lineTo(1.5, 1.1)
+        ..lineTo(1.3, 7.8)
+        ..lineTo(4.4, 9.8)
+        ..lineTo(4.4, 10.8)
+        ..lineTo(0.9, 9.5)
+        ..lineTo(0.35, 11.4)
+        ..lineTo(0, 11.9)
+        ..lineTo(-0.35, 11.4)
+        ..lineTo(-0.9, 9.5)
+        ..lineTo(-4.4, 10.8)
+        ..lineTo(-4.4, 9.8)
+        ..lineTo(-1.3, 7.8)
+        ..lineTo(-1.5, 1.1)
+        ..lineTo(-3.4, 1.6)
+        ..lineTo(-3.4, 3.0)
+        ..lineTo(-4.5, 3.0)
+        ..lineTo(-4.5, 2.0)
+        ..lineTo(-10.6, 3.9)
+        ..lineTo(-10.6, 2.7)
+        ..lineTo(-1.5, -1.9)
+        ..lineTo(-1.5, -6.2)
+        ..cubicTo(-1.5, -9.0, -0.9, -11.4, 0, -12.2)
+        ..close();
+
+    case AircraftCategory.military:
+      return _polyPath(const [
+        [0, -13.2], [1.2, -8.2], [2.1, -2.8], [3.2, -1.2], [10.4, 5.0],
+        [10.4, 6.6], [3.1, 6.2], [2.5, 10.4], [5.2, 11.9], [5.2, 12.8],
+        [1.3, 11.6], [0.7, 13.0], [0, 11.9], [-0.7, 13.0], [-1.3, 11.6],
+        [-5.2, 12.8], [-5.2, 11.9], [-2.5, 10.4], [-3.1, 6.2], [-10.4, 6.6],
+        [-10.4, 5.0], [-3.2, -1.2], [-2.1, -2.8], [-1.2, -8.2],
+      ]);
+
+    case AircraftCategory.small:
+      return _polyPath(const [
+        [-2.2, -11.8], [2.2, -11.8], [2.2, -11.0], [0.6, -11.0], [1.2, -8.5],
+        [1.3, -3.2], [10.4, -2.2], [10.4, 0.3], [1.3, 0.2], [1.0, 7.6],
+        [4.1, 9.0], [4.1, 10.0], [0.7, 9.4], [0, 10.8], [-0.7, 9.4],
+        [-4.1, 10.0], [-4.1, 9.0], [-1.0, 7.6], [-1.3, 0.2], [-10.4, 0.3],
+        [-10.4, -2.2], [-1.3, -3.2], [-1.2, -8.5], [-0.6, -11.0], [-2.2, -11.0],
+      ]);
+
+    case AircraftCategory.heli:
+      return Path()
+        ..moveTo(0, -7.2)
+        ..cubicTo(1.8, -7.2, 2.8, -4.8, 2.6, -1.5)
+        ..cubicTo(2.5, 0.6, 1.8, 1.9, 1.0, 2.5)
+        ..lineTo(0.7, 9.6)
+        ..lineTo(2.9, 10.6)
+        ..lineTo(2.9, 11.6)
+        ..lineTo(-2.9, 11.6)
+        ..lineTo(-2.9, 10.6)
+        ..lineTo(-0.7, 9.6)
+        ..lineTo(-1.0, 2.5)
+        ..cubicTo(-1.8, 1.9, -2.5, 0.6, -2.6, -1.5)
+        ..cubicTo(-2.8, -4.8, -1.8, -7.2, 0, -7.2)
+        ..close()
+        ..addRect(const Rect.fromLTRB(-9.5, -2.1, 9.5, -0.8))
+        ..addRect(const Rect.fromLTRB(-0.65, -10.8, 0.65, 7.2));
+  }
 }
 
 class AircraftSilhouette extends StatelessWidget {
@@ -235,158 +450,10 @@ class _AircraftSilhouettePainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    final path = _buildPath(category);
+    final path = buildWebAircraftPath(category);
     canvas.drawPath(path, fillPaint);
     canvas.drawPath(path, strokePaint);
     canvas.restore();
-  }
-
-  Path _buildPath(AircraftCategory cat) {
-    switch (cat) {
-      case AircraftCategory.a380:
-        return _airliner(
-          noseY: -13.6,
-          fuseW: 2.4,
-          wingRootY: -3.2,
-          wingTipX: 14.8,
-          wingTipY: 3.2,
-          wingTipChord: 1.7,
-          tailRootY: 8.4,
-          tailTipX: 6.7,
-          tailTipY: 11.4,
-          tailTipChord: 1.2,
-          engines: const [[4.9, 2.2], [9.4, 3.4]],
-        );
-
-      case AircraftCategory.quadHeavy:
-        return _airliner(
-          noseY: -13.8,
-          fuseW: 1.9,
-          wingRootY: -3.0,
-          wingTipX: 13.8,
-          wingTipY: 4.1,
-          wingTipChord: 1.3,
-          tailRootY: 9.0,
-          tailTipX: 6.0,
-          tailTipY: 11.7,
-          tailTipChord: 1.1,
-          engines: const [[4.5, 2.3], [8.6, 3.6]],
-        );
-
-      case AircraftCategory.wideTwin:
-        return _airliner(
-          noseY: -13.2,
-          fuseW: 1.8,
-          wingRootY: -2.4,
-          wingTipX: 12.8,
-          wingTipY: 3.2,
-          wingTipChord: 1.3,
-          tailRootY: 8.6,
-          tailTipX: 5.4,
-          tailTipY: 11.0,
-          tailTipChord: 1.1,
-          engines: const [[4.8, 2.1]],
-        );
-
-      case AircraftCategory.narrowJet:
-        return _airliner(
-          noseY: -12.2,
-          fuseW: 1.5,
-          wingRootY: -1.9,
-          wingTipX: 10.6,
-          wingTipY: 2.7,
-          wingTipChord: 1.2,
-          tailRootY: 7.8,
-          tailTipX: 4.4,
-          tailTipY: 9.8,
-          tailTipChord: 1.0,
-          engines: const [[3.9, 1.8]],
-        );
-
-      case AircraftCategory.military:
-        return _poly([
-          [0, -13.2], [1.2, -8.2], [2.1, -2.8], [3.2, -1.2], [10.4, 5.0],
-          [10.4, 6.6], [3.1, 6.2], [2.5, 10.4], [5.2, 11.9], [5.2, 12.8],
-          [1.3, 11.6], [0.7, 13.0], [0, 11.9], [-0.7, 13.0], [-1.3, 11.6],
-          [-5.2, 12.8], [-5.2, 11.9], [-2.5, 10.4], [-3.1, 6.2], [-10.4, 6.6],
-          [-10.4, 5.0], [-3.2, -1.2], [-2.1, -2.8], [-1.2, -8.2],
-        ]);
-
-      case AircraftCategory.small:
-        return _poly([
-          [-2.2, -11.8], [2.2, -11.8], [2.2, -11.0], [0.6, -11.0], [1.2, -8.5],
-          [1.3, -3.2], [10.4, -2.2], [10.4, 0.3], [1.3, 0.2], [1.0, 7.6],
-          [4.1, 9.0], [4.1, 10.0], [0.7, 9.4], [0, 10.8], [-0.7, 9.4],
-          [-4.1, 10.0], [-4.1, 9.0], [-1.0, 7.6], [-1.3, 0.2], [-10.4, 0.3],
-          [-10.4, -2.2], [-1.3, -3.2], [-1.2, -8.5], [-0.6, -11.0], [-2.2, -11.0],
-        ]);
-
-      case AircraftCategory.heli:
-        final p = Path()
-          ..addOval(Rect.fromCenter(center: const Offset(0, -2.2), width: 5.2, height: 9.8))
-          ..addRect(const Rect.fromLTWH(-0.9, 2.0, 1.8, 8.6))
-          ..addRect(const Rect.fromLTWH(-3.0, 10.2, 6.0, 1.3))
-          ..addRect(const Rect.fromLTWH(-9.8, -2.6, 19.6, 1.2))
-          ..addRect(const Rect.fromLTWH(-0.6, -11.2, 1.2, 18.6));
-        return p;
-    }
-  }
-
-  Path _airliner({
-    required double noseY,
-    required double fuseW,
-    required double wingRootY,
-    required double wingTipX,
-    required double wingTipY,
-    required double wingTipChord,
-    required double tailRootY,
-    required double tailTipX,
-    required double tailTipY,
-    required double tailTipChord,
-    required List<List<double>> engines,
-  }) {
-    final p = Path()
-      ..moveTo(0, noseY)
-      ..cubicTo(fuseW * 0.6, noseY + 0.4, fuseW, noseY + 3.0, fuseW, noseY + 6.0)
-      ..lineTo(fuseW, wingRootY)
-      ..lineTo(wingTipX, wingTipY)
-      ..lineTo(wingTipX, wingTipY + wingTipChord)
-      ..lineTo(fuseW, wingRootY + 4.4)
-      ..lineTo(fuseW * 0.9, tailRootY)
-      ..lineTo(tailTipX, tailTipY)
-      ..lineTo(tailTipX, tailTipY + tailTipChord)
-      ..lineTo(fuseW * 0.65, tailRootY + 2.5)
-      ..lineTo(fuseW * 0.25, tailTipY + tailTipChord + 0.4)
-      ..lineTo(0, tailTipY + tailTipChord + 0.9)
-      ..lineTo(-fuseW * 0.25, tailTipY + tailTipChord + 0.4)
-      ..lineTo(-fuseW * 0.65, tailRootY + 2.5)
-      ..lineTo(-tailTipX, tailTipY + tailTipChord)
-      ..lineTo(-tailTipX, tailTipY)
-      ..lineTo(-fuseW * 0.9, tailRootY)
-      ..lineTo(-fuseW, wingRootY + 4.4)
-      ..lineTo(-wingTipX, wingTipY + wingTipChord)
-      ..lineTo(-wingTipX, wingTipY)
-      ..lineTo(-fuseW, wingRootY)
-      ..lineTo(-fuseW, noseY + 6.0)
-      ..cubicTo(-fuseW, noseY + 3.0, -fuseW * 0.6, noseY + 0.4, 0, noseY)
-      ..close();
-
-    for (final e in engines) {
-      final ex = e[0];
-      final ey = e[1];
-      p.addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(ex, ey), width: 1.5, height: 3.1), const Radius.circular(0.6)));
-      p.addRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-ex, ey), width: 1.5, height: 3.1), const Radius.circular(0.6)));
-    }
-    return p;
-  }
-
-  Path _poly(List<List<double>> pts) {
-    final p = Path()..moveTo(pts.first[0], pts.first[1]);
-    for (var i = 1; i < pts.length; i++) {
-      p.lineTo(pts[i][0], pts[i][1]);
-    }
-    p.close();
-    return p;
   }
 
   @override

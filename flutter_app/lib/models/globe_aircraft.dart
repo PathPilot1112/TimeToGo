@@ -64,60 +64,30 @@ class GlobeAircraft {
     this.lastContactSec = 0,
   });
 
-  static String classifyCategory(String? typeCode, {double altitudeFt = 0}) {
-    final code = (typeCode ?? '').trim().toUpperCase();
-    if (code.startsWith('A38')) return 'super';
-    if (code.startsWith('B74') || code.startsWith('A34') || code.startsWith('C5') || code.startsWith('AN12') || code.startsWith('A124')) {
-      return 'quad';
+  static String classifyCategory(String? typeCode, {double altitudeFt = 0, String? callsign, bool onGround = false}) {
+    final cat = classifyAircraft(
+      typeCode: typeCode,
+      callsign: callsign,
+      baroAltitude: altitudeFt * 0.3048,
+      onGround: onGround,
+    );
+    switch (cat) {
+      case AircraftCategory.a380:
+        return 'super';
+      case AircraftCategory.quadHeavy:
+        return 'quad';
+      case AircraftCategory.wideTwin:
+        return 'heavy';
+      case AircraftCategory.military:
+        return 'military';
+      case AircraftCategory.small:
+        return 'small';
+      case AircraftCategory.heli:
+        return 'heli';
+      case AircraftCategory.narrowJet:
+        if ((typeCode ?? '').trim().isEmpty && altitudeFt >= 35000) return 'heavy';
+        return 'airliner';
     }
-    if (code.startsWith('A35') ||
-        code.startsWith('B77') ||
-        code.startsWith('B78') ||
-        code.startsWith('A33') ||
-        code.startsWith('B76') ||
-        code.startsWith('MD11')) {
-      return 'heavy';
-    }
-    if (code.startsWith('H14') ||
-        code.startsWith('H13') ||
-        code.startsWith('EC3') ||
-        code.startsWith('EC4') ||
-        code.startsWith('B06') ||
-        code.startsWith('B40') ||
-        code.startsWith('R44') ||
-        code.startsWith('R22') ||
-        code.startsWith('S76') ||
-        code.startsWith('AW1') ||
-        code.startsWith('UH6')) {
-      return 'heli';
-    }
-    if (code.startsWith('F18') ||
-        code.startsWith('F16') ||
-        code.startsWith('F15') ||
-        code.startsWith('F35') ||
-        code.startsWith('F22') ||
-        code.startsWith('EUFI') ||
-        code.startsWith('RFAL') ||
-        code.startsWith('SU30') ||
-        code.startsWith('SU27') ||
-        code.startsWith('MIG') ||
-        code.startsWith('TORN')) {
-      return 'military';
-    }
-    if (code.startsWith('AT7') ||
-        code.startsWith('AT4') ||
-        code.startsWith('DH8') ||
-        code.startsWith('C172') ||
-        code.startsWith('C152') ||
-        code.startsWith('C208') ||
-        code.startsWith('PC12') ||
-        code.startsWith('CRJ') ||
-        code.startsWith('E17') ||
-        code.startsWith('E19')) {
-      return 'regional';
-    }
-    if (code.isEmpty && altitudeFt >= 35000) return 'heavy';
-    return 'airliner';
   }
 
   factory GlobeAircraft.fromLiveState(
@@ -170,7 +140,12 @@ class GlobeAircraft {
       hasRoute: routeValid,
       routeProgress: 0.0,
       squawk: s.squawk ?? '',
-      category: classifyCategory(typeCode, altitudeFt: altFt),
+      category: classifyCategory(
+        typeCode,
+        altitudeFt: altFt,
+        callsign: s.displayName,
+        onGround: s.onGround,
+      ),
       provider: provider,
       lastContactSec: s.lastContact,
     );

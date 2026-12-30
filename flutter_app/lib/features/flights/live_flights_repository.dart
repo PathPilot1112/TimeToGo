@@ -58,7 +58,7 @@ class LiveFlightsRepository implements FlightDataSource {
   Future<LiveGlobeBatch> fetchGlobalLive({
     GeoBounds? bounds,
     Map<String, AircraftMeta> metaByIcao = const {},
-    int? maxHubs = 10,
+    int? maxHubs = 20,
   }) async {
     final res = await openSky.fetchStates(bounds: bounds, maxHubs: maxHubs);
     _lastProvider = res.activeProvider;

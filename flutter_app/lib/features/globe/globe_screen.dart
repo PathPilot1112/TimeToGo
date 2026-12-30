@@ -323,7 +323,18 @@ class _GlobeScreenState extends State<GlobeScreen>
                               color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
                             ),
                           ),
-                          child: const Icon(Icons.flight, color: Color(0xFF38BDF8)),
+                          child: Center(
+                            child: AircraftSilhouette(
+                              category: classifyAircraft(
+                                typeCode: ac.typeCode,
+                                callsign: ac.callsign,
+                                baroAltitude: ac.altitudeFt * 0.3048,
+                                onGround: ac.onGround,
+                              ),
+                              color: const Color(0xFF38BDF8),
+                              size: 26,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 11),
                         Expanded(
@@ -772,7 +783,7 @@ class _GlobeScreenState extends State<GlobeScreen>
                       ),
                       const SizedBox(height: 8),
                       _ControlButton(
-                        icon: Icons.deployed_code_outlined,
+                        icon: Icons.view_in_ar_outlined,
                         tooltip: 'Native Filament C++ 3D',
                         onTap: () {
                           Navigator.of(context).push(
