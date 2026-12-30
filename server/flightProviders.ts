@@ -1,4 +1,4 @@
-export type FlightProviderId = 'opensky' | 'flightradar24' | 'adsb.lol' | 'adsb.fi' | 'adsb.one';
+export type FlightProviderId = 'opensky' | 'adsb.lol' | 'adsb.fi' | 'adsb.one';
 
 export type ProviderHealthState =
   | 'healthy'
@@ -34,7 +34,7 @@ export interface UnifiedAircraftState {
 export interface ProviderHealthEntry {
   id: FlightProviderId;
   name: string;
-  role: 'primary' | 'backup_1' | 'backup_2' | 'backup_3' | 'backup_4';
+  role: 'primary' | 'backup_1' | 'backup_2' | 'backup_3';
   requiresKey: boolean;
   configured: boolean;
   state: ProviderHealthState;
@@ -114,11 +114,6 @@ function clampLat(n: number): number {
 
 function clampLon(n: number): number {
   return Math.max(-180, Math.min(180, n));
-}
-
-function getFlightradarApiKey(): string | null {
-  const key = process.env.FLIGHTRADAR24_API_KEY?.trim();
-  return key && key.length > 0 ? key : null;
 }
 
 function parseRetryAfterSeconds(headers: Headers): number | null {
@@ -205,57 +200,6 @@ function mapAdsbV2Rows(
   return out;
 }
 
-function mapFr24Rows(rows: Array<Record<string, unknown>>): UnifiedAircraftState[] {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const out: UnifiedAircraftState[] = [];
-  for (const r of rows) {
-    const lat = typeof r.lat === 'number' ? r.lat : null;
-    const lon = typeof r.lon === 'number' ? r.lon : null;
-    const hexRaw = typeof r.hex === 'string' ? r.hex.trim().toLowerCase() : '';
-    const fr24Id = typeof r.fr24_id === 'string' ? r.fr24_id.trim().toLowerCase() : '';
-    const icao24 = /^[0-9a-f]{6}$/.test(hexRaw) ? hexRaw : fr24Id;
-    if (lat === null || lon === null || !icao24) continue;
-    const altFt = typeof r.alt === 'number' ? r.alt : null;
-    const gsKn = typeof r.gspeed === 'number' ? r.gspeed : null;
-    const vsFpm = typeof r.vspeed === 'number' ? r.vspeed : null;
-    const tsMs = typeof r.timestamp === 'string' ? Date.parse(r.timestamp) : NaN;
-    const tsSec = Number.isFinite(tsMs) ? Math.floor(tsMs / 1000) : nowSec;
-    const onGround = altFt !== null && altFt <= 0 && (gsKn === null || gsKn < 45);
-    const callsign = typeof r.callsign === 'string' ? r.callsign.trim() || null : null;
-    const reg = typeof r.reg === 'string' ? r.reg.trim() || null : null;
-    const typeCode = typeof r.type === 'string' ? r.type.trim().toUpperCase() || null : null;
-    const operator =
-      typeof r.operating_as === 'string' && r.operating_as.trim()
-        ? r.operating_as.trim()
-        : typeof r.painted_as === 'string' && r.painted_as.trim()
-          ? r.painted_as.trim()
-          : 'FR24';
-
-    out.push({
-      icao24,
-      callsign,
-      origin_country: operator,
-      time_position: tsSec,
-      last_contact: tsSec,
-      longitude: lon,
-      latitude: lat,
-      baro_altitude: altFt !== null ? altFt * 0.3048 : null,
-      on_ground: onGround,
-      velocity: gsKn !== null ? gsKn * 0.514444 : null,
-      true_track: typeof r.track === 'number' ? r.track : null,
-      vertical_rate: vsFpm !== null ? vsFpm / 196.85 : null,
-      geo_altitude: altFt !== null ? altFt * 0.3048 : null,
-      squawk: typeof r.squawk === 'string' ? r.squawk : null,
-      spi: false,
-      position_source: 0,
-      registration: reg,
-      typeCode,
-      source: 'flightradar24',
-    });
-  }
-  return out;
-}
-
 function buildSpatialPoints(bbox: BoundingBox | null, maxPoints = 6): Array<{ lat: number; lon: number; radiusNm: number }> {
   if (!bbox) {
     return GLOBAL_HUBS.slice(0, maxPoints).map(([lat, lon]) => ({ lat, lon, radiusNm: 250 }));
@@ -300,7 +244,6 @@ class FlightProviderManager {
   private readonly providers: Map<FlightProviderId, InternalProviderState>;
   private readonly priorityOrder: FlightProviderId[] = [
     'opensky',
-    'flightradar24',
     'adsb.lol',
     'adsb.fi',
     'adsb.one',
@@ -337,33 +280,11 @@ class FlightProviderManager {
         },
       ],
       [
-        'flightradar24',
-        {
-          id: 'flightradar24',
-          name: 'Flightradar24',
-          role: 'backup_1',
-          requiresKey: false,
-          state: 'standby',
-          lastStatus: null,
-          lastLatencyMs: null,
-          lastCheckedAt: null,
-          lastSuccessAt: null,
-          lastError: null,
-          remaining: null,
-          retryAfterSec: null,
-          cooldownUntil: 0,
-          consecutiveFailures: 0,
-          totalRequests: 0,
-          totalFailures: 0,
-          lastAircraftCount: null,
-        },
-      ],
-      [
         'adsb.lol',
         {
           id: 'adsb.lol',
           name: 'ADSB.lol (v2)',
-          role: 'backup_2',
+          role: 'backup_1',
           requiresKey: false,
           state: 'standby',
           lastStatus: null,
@@ -385,7 +306,7 @@ class FlightProviderManager {
         {
           id: 'adsb.fi',
           name: 'adsb.fi OpenData (v3)',
-          role: 'backup_3',
+          role: 'backup_2',
           requiresKey: false,
           state: 'standby',
           lastStatus: null,
@@ -407,7 +328,7 @@ class FlightProviderManager {
         {
           id: 'adsb.one',
           name: 'adsb.one (v2)',
-          role: 'backup_4',
+          role: 'backup_3',
           requiresKey: false,
           state: 'standby',
           lastStatus: null,
@@ -537,145 +458,6 @@ class FlightProviderManager {
       p.retryAfterSec = opts.retryAfterSec && opts.retryAfterSec > 0 ? Math.min(300, opts.retryAfterSec) : expSec;
       p.cooldownUntil = now + p.retryAfterSec * 1000;
       p.state = p.consecutiveFailures >= 2 ? 'unavailable' : 'cooldown';
-    }
-  }
-
-  private mapFr24PublicFeed(payload: Record<string, unknown>, icao24: string | null): UnifiedAircraftState[] {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const out: UnifiedAircraftState[] = [];
-    for (const [key, val] of Object.entries(payload)) {
-      if (!/^[0-9a-f]{6,}$/i.test(key) || !Array.isArray(val) || val.length < 16) continue;
-      const hex = typeof val[0] === 'string' ? val[0].trim().toLowerCase() : '';
-      const lat = typeof val[1] === 'number' ? val[1] : null;
-      const lon = typeof val[2] === 'number' ? val[2] : null;
-      if (!hex || lat === null || lon === null) continue;
-      if (icao24 && hex !== icao24.toLowerCase()) continue;
-      const track = typeof val[3] === 'number' ? val[3] : null;
-      const altFt = typeof val[4] === 'number' ? val[4] : null;
-      const gsKn = typeof val[5] === 'number' ? val[5] : null;
-      const squawk = typeof val[6] === 'string' && val[6].trim() ? val[6].trim() : null;
-      const typeCode = typeof val[8] === 'string' && val[8].trim() ? val[8].trim().toUpperCase() : null;
-      const reg = typeof val[9] === 'string' && val[9].trim() ? val[9].trim() : null;
-      const tsSec = typeof val[10] === 'number' ? val[10] : nowSec;
-      const onGround = val[14] === 1 || val[14] === true;
-      const vsFpm = typeof val[15] === 'number' ? val[15] : null;
-      const callsign = typeof val[16] === 'string' && val[16].trim() ? val[16].trim() : null;
-      const airlineIcao = typeof val[18] === 'string' && val[18].trim() ? val[18].trim().toUpperCase() : 'FR24';
-
-      out.push({
-        icao24: hex,
-        callsign,
-        origin_country: airlineIcao,
-        time_position: tsSec,
-        last_contact: tsSec,
-        longitude: lon,
-        latitude: lat,
-        baro_altitude: onGround ? 0 : altFt !== null ? altFt * 0.3048 : null,
-        on_ground: onGround,
-        velocity: gsKn !== null ? gsKn * 0.514444 : null,
-        true_track: track,
-        vertical_rate: vsFpm !== null ? vsFpm / 196.85 : null,
-        geo_altitude: altFt !== null ? altFt * 0.3048 : null,
-        squawk,
-        spi: false,
-        position_source: 0,
-        registration: reg,
-        typeCode,
-        source: 'flightradar24',
-      });
-    }
-    return out;
-  }
-
-  private async fetchFlightradar24(bbox: BoundingBox | null, icao24: string | null): Promise<UnifiedAircraftState[]> {
-    const apiKey = getFlightradarApiKey();
-    const started = Date.now();
-
-    // Official Flightradar24 API when FLIGHTRADAR24_API_KEY is configured
-    if (apiKey) {
-      const url = new URL('https://fr24api.flightradar24.com/api/live/flight-positions/full');
-      if (icao24) {
-        url.searchParams.set('hex', icao24.toUpperCase());
-      } else if (bbox) {
-        const bounds = `${clampLat(bbox.lamax).toFixed(3)},${clampLat(bbox.lamin).toFixed(3)},${clampLon(bbox.lomin).toFixed(3)},${clampLon(bbox.lomax).toFixed(3)}`;
-        url.searchParams.set('bounds', bounds);
-      } else {
-        url.searchParams.set('bounds', '60.0,20.0,-15.0,60.0');
-      }
-      url.searchParams.set('limit', '200');
-
-      try {
-        const resp = await fetch(url.toString(), {
-          headers: {
-            Accept: 'application/json',
-            'Accept-Version': 'v1',
-            Authorization: `Bearer ${apiKey}`,
-            'User-Agent': USER_AGENT,
-          },
-          signal: AbortSignal.timeout(7000),
-        });
-        const latencyMs = Date.now() - started;
-        if (resp.ok) {
-          const json = (await resp.json()) as { data?: Array<Record<string, unknown>> };
-          const mapped = mapFr24Rows(Array.isArray(json.data) ? json.data : []);
-          this.recordSuccess('flightradar24', {
-            status: resp.status,
-            latencyMs,
-            remaining: parseRemaining(resp.headers),
-            aircraftCount: mapped.length,
-          });
-          return mapped;
-        }
-        // If official API returns 429/5xx/401, fall through to FR24 live feed below
-      } catch {
-        // Fall through to FR24 live feed below
-      }
-    }
-
-    // Keyless Flightradar24 live zone feed fallback
-    const feedBounds = bbox
-      ? `${clampLat(bbox.lamax).toFixed(3)},${clampLat(bbox.lamin).toFixed(3)},${clampLon(bbox.lomin).toFixed(3)},${clampLon(bbox.lomax).toFixed(3)}`
-      : '60.0,15.0,-15.0,60.0';
-    const feedUrl = `https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${encodeURIComponent(feedBounds)}&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=0&estimated=1&maxage=14400&gliders=0&stats=0`;
-    try {
-      const resp = await fetch(feedUrl, {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'Mozilla/5.0 (compatible; TimeToGo/1.0)',
-        },
-        signal: AbortSignal.timeout(6500),
-      });
-      const latencyMs = Date.now() - started;
-      const remaining = parseRemaining(resp.headers);
-      const retryAfterSec = parseRetryAfterSeconds(resp.headers);
-
-      if (!resp.ok) {
-        this.recordFailure('flightradar24', {
-          status: resp.status,
-          latencyMs,
-          remaining,
-          retryAfterSec,
-          error: resp.status === 429 ? 'Rate limit reached (HTTP 429)' : `HTTP ${resp.status}`,
-        });
-        return [];
-      }
-
-      const json = (await resp.json()) as Record<string, unknown>;
-      const mapped = this.mapFr24PublicFeed(json, icao24);
-      this.recordSuccess('flightradar24', {
-        status: resp.status,
-        latencyMs,
-        remaining,
-        aircraftCount: mapped.length,
-      });
-      return mapped;
-    } catch (err) {
-      this.recordFailure('flightradar24', {
-        status: null,
-        latencyMs: Date.now() - started,
-        error: sanitizeError(err),
-      });
-      return [];
     }
   }
 
@@ -949,9 +731,8 @@ class FlightProviderManager {
       };
     }
 
-    // 3. Failover Chain: Flightradar24 API → adsb.lol → adsb.fi → adsb.one
-    const backupOrder: Array<'flightradar24' | 'adsb.lol' | 'adsb.fi' | 'adsb.one'> = [
-      'flightradar24',
+    // 3. Failover Chain: adsb.lol → adsb.fi → adsb.one
+    const backupOrder: Array<'adsb.lol' | 'adsb.fi' | 'adsb.one'> = [
       'adsb.lol',
       'adsb.fi',
       'adsb.one',
@@ -966,12 +747,7 @@ class FlightProviderManager {
       if (!this.isConfigured(id)) continue;
       if (this.isInCooldown(id)) continue;
 
-      let rows: UnifiedAircraftState[] = [];
-      if (id === 'flightradar24') {
-        rows = await this.fetchFlightradar24(bbox, icao24);
-      } else {
-        rows = await this.fetchAdsbFamily(id, bbox, icao24, { recordHealth: true });
-      }
+      const rows = await this.fetchAdsbFamily(id, bbox, icao24, { recordHealth: true });
 
       if (rows.length > 0) {
         for (const ac of rows) {
@@ -987,12 +763,7 @@ class FlightProviderManager {
     if (merged.size === 0) {
       for (const id of backupOrder) {
         if (!this.isConfigured(id) || !this.isInCooldown(id)) continue;
-        let rows: UnifiedAircraftState[] = [];
-        if (id === 'flightradar24') {
-          rows = await this.fetchFlightradar24(bbox, icao24);
-        } else {
-          rows = await this.fetchAdsbFamily(id, bbox, icao24, { recordHealth: true });
-        }
+        const rows = await this.fetchAdsbFamily(id, bbox, icao24, { recordHealth: true });
         if (rows.length > 0) {
           for (const ac of rows) merged.set(ac.icao24, ac);
           chosenBackup = id;
@@ -1064,11 +835,6 @@ class FlightProviderManager {
     }
 
     const testBox: BoundingBox = { lamin: 51.2, lomin: -0.7, lamax: 51.7, lomax: 0.2 };
-    if (id === 'flightradar24') {
-      await this.fetchFlightradar24(testBox, null);
-      return;
-    }
-
     await this.fetchAdsbFamily(id, testBox, null, { maxPoints: 1, recordHealth: true });
   }
 

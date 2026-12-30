@@ -413,7 +413,7 @@ async function startServer() {
     res.json(snapshot);
   });
 
-  // 2. Live aircraft states: OpenSky primary -> Flightradar24 API -> adsb.lol -> adsb.fi -> adsb.one
+  // 2. Live aircraft states: OpenSky primary -> adsb.lol -> adsb.fi -> adsb.one
   app.get('/api/opensky/states', async (req: Request, res: Response) => {
     try {
       const params = new URLSearchParams();

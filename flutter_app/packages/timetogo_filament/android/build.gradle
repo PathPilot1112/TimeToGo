@@ -23,7 +23,7 @@ rootProject.allprojects {
 apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
-def filamentVersion = '1.56.2'
+def filamentVersion = '1.57.1'
 
 android {
     namespace 'com.timetogo.filament'

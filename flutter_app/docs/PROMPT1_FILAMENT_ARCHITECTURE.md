@@ -22,7 +22,7 @@ flutter_app/packages/timetogo_filament/
 │   ├── filament_engine_core.hpp/.cpp     # Dedicated std::thread render loop + Filament Engine/View/Scene
 │   └── ffi_bridge.h/.cpp                 # Extern "C" symbols shared across Android & iOS
 ├── android/
-│   ├── build.gradle                      # filament-android / gltfio-android 1.56.2, minSdk 24
+│   ├── build.gradle                      # filament-android / gltfio-android 1.57.1, minSdk 24
 │   ├── CMakeLists.txt
 │   ├── jni_bridge.cpp                    # ANativeWindow_fromSurface + JNI lifecycle bridge
 │   └── src/main/kotlin/com/timetogo/filament/TimetogoFilamentPlugin.kt
@@ -38,7 +38,7 @@ flutter_app/packages/timetogo_filament/
 ## 2. Build & Run Instructions (Android & iOS)
 
 ### A. Android (Windows / macOS / Linux with Android NDK r26+)
-1. Download the prebuilt Google Filament release archive for Android (`filament-v1.56.2-android.tgz`) from https://github.com/google/filament/releases and extract to e.g. `C:\sdks\filament-android` (containing `include/` and `lib/arm64-v8a/`).
+1. Download the prebuilt Google Filament release archive for Android (`filament-v1.57.1-android.tgz`) from https://github.com/google/filament/releases and extract to e.g. `C:\sdks\filament-android` (containing `include/` and `lib/arm64-v8a/`).
 2. Add the path property in `flutter_app/android/gradle.properties` (or pass `-PTIMETOGO_FILAMENT_SDK_DIR=...`):
    ```properties
    TIMETOGO_FILAMENT_SDK_DIR=C:/sdks/filament-android
@@ -56,7 +56,7 @@ flutter_app/packages/timetogo_filament/
    cd flutter_app
    flutter create --platforms=ios .
    ```
-2. Extract `filament-v1.56.2-ios.tgz` to `/Users/<you>/sdks/filament-ios`.
+2. Extract `filament-v1.57.1-ios.tgz` to `/Users/<you>/sdks/filament-ios`.
 3. Export `TIMETOGO_FILAMENT_SDK_DIR=/Users/<you>/sdks/filament-ios` before `pod install`:
    ```bash
    export TIMETOGO_FILAMENT_SDK_DIR=/Users/<you>/sdks/filament-ios

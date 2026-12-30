@@ -1,4 +1,4 @@
-export type FlightProviderId = 'opensky' | 'flightradar24' | 'adsb.lol' | 'adsb.fi' | 'adsb.one';
+export type FlightProviderId = 'opensky' | 'adsb.lol' | 'adsb.fi' | 'adsb.one';
 
 export type ProviderHealthState =
   | 'healthy'
@@ -12,7 +12,7 @@ export type ProviderHealthState =
 export interface ProviderHealth {
   id: FlightProviderId;
   name: string;
-  role: 'primary' | 'backup_1' | 'backup_2' | 'backup_3' | 'backup_4';
+  role: 'primary' | 'backup_1' | 'backup_2' | 'backup_3';
   requiresKey: boolean;
   configured: boolean;
   state: ProviderHealthState;
