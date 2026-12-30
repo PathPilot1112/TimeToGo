@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import '../data/airline_branding.dart';
 import '../data/reference_data.dart';
 import '../models/models.dart';
 import '../services/aircraft_lookup_service.dart';
 import '../services/global_airport_service.dart';
 import '../services/opensky_service.dart';
+import '../services/spotting_store.dart';
 import '../services/weather_service.dart';
 import '../theme.dart';
 import '../utils/aircraft_shapes.dart';
@@ -97,6 +99,13 @@ class _RadarScreenState extends State<RadarScreen> {
   final MapController _mapController = MapController();
   final TextEditingController _searchCtrl = TextEditingController();
   String _filter = 'all';
+  String? _airlineFilter;
+  String? _modelFilter;
+  bool _specialOnly = false;
+  bool _favoritesOnly = false;
+  double _mapZoom = 7.0;
+  final SpottingStore _spottingStore = SpottingStore();
+  String? _routeVerificationNote;
   _MapLayerMode _mapLayer = _MapLayerMode.street;
   String? _searchNotice;
   bool _searchBusy = false;
@@ -148,6 +157,10 @@ class _RadarScreenState extends State<RadarScreen> {
   @override
   void initState() {
     super.initState();
+    _mapZoom = widget.zoom;
+    _spottingStore.load().then((_) {
+      if (mounted) setState(() {});
+    });
     _syncMotionAnchors(widget.states);
     _startMotionTimer();
     widget.globalAirports.ensureLoaded().then((_) {
@@ -188,6 +201,7 @@ class _RadarScreenState extends State<RadarScreen> {
   void dispose() {
     _viewportTimer?.cancel();
     _motionTimer?.cancel();
+    _spottingStore.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -368,26 +382,67 @@ class _RadarScreenState extends State<RadarScreen> {
     }
 
     final cs = ac.callsign?.trim().toUpperCase();
+    final existingMeta = widget.metaByIcao[ac.icao24];
+    final brand = resolveAirlineBrand(
+      callsign: ac.callsign,
+      operatorIcao: existingMeta?.operatorIcao,
+      airlineName: existingMeta?.owner,
+    );
+    _spottingStore.recordSpot(
+      SpottedEntry(
+        icao24: ac.icao24,
+        callsign: ac.displayName,
+        registration: existingMeta?.registration ?? ac.registration,
+        typeCode: existingMeta?.typeCode ?? ac.typeCode,
+        airline: existingMeta?.owner ?? brand.name,
+        specialLivery: existingMeta?.specialLivery,
+        spottedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+
     if (cs != null && cs.isNotEmpty && cs != _loadedRouteCallsign) {
       _loadedRouteCallsign = cs;
       setState(() {
         _routeLoading = true;
         _routeInfo = null;
+        _routeVerificationNote = null;
       });
-      widget.lookupService.fetchRoute(cs).then((info) {
+      // Strict matching: ICAO24 -> Registration -> Active flight -> Callsign -> Origin/Destination.
+      // Never infer destination from previous/historical flights.
+      widget.lookupService
+          .resolveVerifiedActiveFlight(icao24: ac.icao24, activeCallsign: cs)
+          .then((res) {
         if (!mounted || widget.selectedAircraft?.icao24 != ac.icao24) return;
         setState(() {
-          _routeInfo = info;
+          _routeInfo = res.route;
+          _routeVerificationNote = res.verificationStatus;
           _routeLoading = false;
         });
+        if (res.meta != null) {
+          _spottingStore.recordSpot(
+            SpottedEntry(
+              icao24: ac.icao24,
+              callsign: ac.displayName,
+              registration: res.meta!.registration ?? ac.registration,
+              typeCode: res.meta!.typeCode ?? ac.typeCode,
+              airline: res.route?.airline?.name ?? res.meta!.owner ?? brand.name,
+              specialLivery: res.meta!.specialLivery,
+              spottedAtMs: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        }
       }).catchError((_) {
         if (!mounted) return;
-        setState(() => _routeLoading = false);
+        setState(() {
+          _routeVerificationNote = 'Unable to verify active route — showing live position only.';
+          _routeLoading = false;
+        });
       });
     } else if (cs == null || cs.isEmpty) {
       _loadedRouteCallsign = null;
       setState(() {
         _routeInfo = null;
+        _routeVerificationNote = 'No active callsign broadcasting — showing live position only.';
         _routeLoading = false;
       });
     }
@@ -492,11 +547,17 @@ class _RadarScreenState extends State<RadarScreen> {
     setState(() => _searchNotice = null);
 
     for (final s in widget.states) {
-      if (s.icao24.toUpperCase() == upper || (s.callsign?.toUpperCase().contains(upper) ?? false)) {
+      final meta = widget.metaByIcao[s.icao24];
+      final regMatch = (s.registration?.toUpperCase() == upper) ||
+          (meta?.registration?.toUpperCase() == upper) ||
+          (upper.length >= 4 && (meta?.registration?.toUpperCase().contains(upper) ?? false));
+      if (s.icao24.toUpperCase() == upper ||
+          regMatch ||
+          (s.callsign?.toUpperCase().contains(upper) ?? false)) {
         setState(() => _selectedGlobalAirport = null);
         widget.onSelectAircraft(s);
         if (s.latitude != null && s.longitude != null) {
-          _mapController.move(LatLng(s.latitude!, s.longitude!), 9);
+          _mapController.move(LatLng(s.latitude!, s.longitude!), 9.6);
         }
         return;
       }
@@ -753,6 +814,269 @@ class _RadarScreenState extends State<RadarScreen> {
     );
   }
 
+  void _openSpottingModeSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => DefaultTabController(
+        length: 3,
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final airlineCodes = <String>{};
+            for (final ac in widget.states) {
+              final m = widget.metaByIcao[ac.icao24];
+              final b = resolveAirlineBrand(
+                callsign: ac.callsign,
+                operatorIcao: m?.operatorIcao,
+                airlineName: m?.owner,
+              );
+              if (b.icao.length == 3) airlineCodes.add(b.icao);
+            }
+            airlineCodes.addAll(_spottingStore.favoriteAirlines);
+            final sortedAirlines = airlineCodes.toList()..sort();
+            const modelChoices = ['A350', 'A380', 'B787', 'B777', 'B747', 'A320', 'B737', 'AT76', 'DH8D', 'H145'];
+            final filteredCount = _filteredStates.length;
+
+            void updateFilter(VoidCallback fn) {
+              setState(fn);
+              setSheetState(() {});
+            }
+
+            return SafeArea(
+              child: SizedBox(
+                height: 460,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.radar, color: TimeToGoColors.royalBlue, size: 20),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text('Spotting Mode', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          ),
+                          Text('$filteredCount in area', style: monoStyle(fontSize: 11, color: TimeToGoColors.slateMuted)),
+                        ],
+                      ),
+                    ),
+                    const TabBar(
+                      labelColor: TimeToGoColors.royalBlue,
+                      unselectedLabelColor: TimeToGoColors.slateMuted,
+                      tabs: [
+                        Tab(text: 'Filters'),
+                        Tab(text: 'Favorites'),
+                        Tab(text: 'Recent'),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          // Filters tab
+                          ListView(
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  FilterChip(
+                                    label: const Text('Special Liveries Only', style: TextStyle(fontSize: 12)),
+                                    selected: _specialOnly,
+                                    selectedColor: const Color(0xFFFEF3C7),
+                                    onSelected: (v) => updateFilter(() => _specialOnly = v),
+                                  ),
+                                  FilterChip(
+                                    label: const Text('Favorites Only', style: TextStyle(fontSize: 12)),
+                                    selected: _favoritesOnly,
+                                    selectedColor: const Color(0xFFDBEAFE),
+                                    onSelected: (v) => updateFilter(() => _favoritesOnly = v),
+                                  ),
+                                  if (_airlineFilter != null || _modelFilter != null || _specialOnly || _favoritesOnly)
+                                    ActionChip(
+                                      label: const Text('Reset All', style: TextStyle(fontSize: 12)),
+                                      onPressed: () => updateFilter(() {
+                                        _airlineFilter = null;
+                                        _modelFilter = null;
+                                        _specialOnly = false;
+                                        _favoritesOnly = false;
+                                      }),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              const Text('Filter by Aircraft Model', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: modelChoices.map((code) {
+                                  final active = _modelFilter == code;
+                                  return ChoiceChip(
+                                    label: Text(code, style: const TextStyle(fontSize: 11.5)),
+                                    selected: active,
+                                    onSelected: (_) => updateFilter(() => _modelFilter = active ? null : code),
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 14),
+                              const Text('Filter by Airline', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: sortedAirlines.take(20).map((icao) {
+                                  final brand = kAirlineBrandsByIcao[icao];
+                                  final active = _airlineFilter == icao;
+                                  return ChoiceChip(
+                                    label: Text(brand != null ? '${brand.shortCode} ${brand.name}' : icao, style: const TextStyle(fontSize: 11.5)),
+                                    selected: active,
+                                    onSelected: (_) => updateFilter(() => _airlineFilter = active ? null : icao),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                          // Favorites tab
+                          ListView(
+                            padding: const EdgeInsets.all(16),
+                            children: [
+                              const Text('Favorite Aircraft (Reg / ICAO)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              if (_spottingStore.favoriteAircraft.isEmpty)
+                                const Text('Tap ★ inside any flight sheet to save registrations.', style: TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted))
+                              else
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: _spottingStore.favoriteAircraft.map((key) {
+                                    return InputChip(
+                                      label: Text(key, style: monoStyle(fontSize: 11)),
+                                      onPressed: () {
+                                        Navigator.pop(ctx);
+                                        _onSearch(key);
+                                      },
+                                      onDeleted: () async {
+                                        await _spottingStore.toggleFavoriteAircraft(key);
+                                        setState(() {});
+                                        setSheetState(() {});
+                                      },
+                                    );
+                                  }).toList(),
+                                ),
+                              const SizedBox(height: 16),
+                              const Text('Favorite Airlines', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              if (_spottingStore.favoriteAirlines.isEmpty)
+                                const Text('Star any airline from a selected aircraft panel to quickly filter it.', style: TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted))
+                              else
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: _spottingStore.favoriteAirlines.map((code) {
+                                    final b = kAirlineBrandsByIcao[code];
+                                    return InputChip(
+                                      label: Text(b?.name ?? code, style: const TextStyle(fontSize: 12)),
+                                      onPressed: () {
+                                        updateFilter(() => _airlineFilter = code);
+                                        Navigator.pop(ctx);
+                                      },
+                                      onDeleted: () async {
+                                        await _spottingStore.toggleFavoriteAirline(code);
+                                        setState(() {});
+                                        setSheetState(() {});
+                                      },
+                                    );
+                                  }).toList(),
+                                ),
+                            ],
+                          ),
+                          // Recently Spotted tab
+                          _spottingStore.recentSpots.isEmpty
+                              ? const Center(
+                                  child: Text('Tap aircraft on Radar to log recently spotted flights.', style: TextStyle(fontSize: 12.5, color: TimeToGoColors.slateMuted)),
+                                )
+                              : Column(
+                                  children: [
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                        onPressed: () async {
+                                          await _spottingStore.clearRecent();
+                                          setSheetState(() {});
+                                        },
+                                        child: const Text('Clear history', style: TextStyle(fontSize: 11.5)),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: ListView.builder(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                                        itemCount: _spottingStore.recentSpots.length,
+                                        itemBuilder: (_, idx) {
+                                          final s = _spottingStore.recentSpots[idx];
+                                          final dt = DateTime.fromMillisecondsSinceEpoch(s.spottedAtMs);
+                                          return ListTile(
+                                            dense: true,
+                                            title: Text(
+                                              '${s.callsign}${s.typeCode?.isNotEmpty == true ? " · ${s.typeCode}" : ""}',
+                                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                            ),
+                                            subtitle: Text(
+                                              '${s.registration ?? s.icao24.toUpperCase()} · ${s.airline ?? ""}${s.specialLivery != null ? " · ★ ${s.specialLivery}" : ""}',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 11.5),
+                                            ),
+                                            trailing: Text(DateFormat('HH:mm').format(dt), style: monoStyle(fontSize: 10.5, color: TimeToGoColors.slateMuted)),
+                                            onTap: () {
+                                              Navigator.pop(ctx);
+                                              _onSearch(s.icao24);
+                                            },
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  bool _matchesModelFilter(String? rawType, String filter) {
+    final t = (rawType ?? '').toUpperCase();
+    if (t.isEmpty) return false;
+    switch (filter) {
+      case 'A350':
+        return t.startsWith('A35');
+      case 'A380':
+        return t.startsWith('A38');
+      case 'B787':
+        return t.startsWith('B78');
+      case 'B777':
+        return t.startsWith('B77');
+      case 'B747':
+        return t.startsWith('B74');
+      case 'A320':
+        return t.startsWith('A32') || t.startsWith('A20') || t.startsWith('A21') || t.startsWith('A19');
+      case 'B737':
+        return t.startsWith('B73') || t.startsWith('B38') || t.startsWith('B39');
+      default:
+        return t.startsWith(filter);
+    }
+  }
+
   List<AircraftState> get _filteredStates {
     return widget.states.where((ac) {
       if (_filter == 'airborne' && ac.onGround) return false;
@@ -767,6 +1091,29 @@ class _RadarScreenState extends State<RadarScreen> {
         if (!phase.needsGroundSpot) return false;
       }
       if (_filter == 'high' && ((ac.baroAltitude ?? 0) < 9000 || ac.onGround)) return false;
+
+      final meta = widget.metaByIcao[ac.icao24];
+      final hasLivery = meta?.specialLivery != null && meta!.specialLivery != 'Cargo Freighter';
+      if (_specialOnly && !hasLivery) return false;
+
+      if (_modelFilter != null && !_matchesModelFilter(meta?.typeCode ?? ac.typeCode, _modelFilter!)) {
+        return false;
+      }
+
+      if (_airlineFilter != null || _favoritesOnly) {
+        final brand = resolveAirlineBrand(
+          callsign: ac.callsign,
+          operatorIcao: meta?.operatorIcao,
+          airlineName: meta?.owner,
+        );
+        if (_airlineFilter != null && brand.icao != _airlineFilter) return false;
+        if (_favoritesOnly) {
+          final favAc = _spottingStore.isFavoriteAircraft(meta?.registration ?? ac.registration) ||
+              _spottingStore.isFavoriteAircraft(ac.icao24);
+          final favAl = _spottingStore.isFavoriteAirline(brand.icao);
+          if (!favAc && !favAl) return false;
+        }
+      }
       return true;
     }).toList();
   }
@@ -894,7 +1241,14 @@ class _RadarScreenState extends State<RadarScreen> {
             initialCenter: widget.center,
             initialZoom: widget.zoom,
             backgroundColor: TimeToGoColors.mapWater,
-            onPositionChanged: (_, hasGesture) {
+            onPositionChanged: (camera, hasGesture) {
+              final prevTier = _mapZoom < 6.8 ? 0 : (_mapZoom < 9.2 ? 1 : 2);
+              final nextZoom = camera.zoom;
+              final nextTier = nextZoom < 6.8 ? 0 : (nextZoom < 9.2 ? 1 : 2);
+              _mapZoom = nextZoom;
+              if (prevTier != nextTier) {
+                setState(() {});
+              }
               _viewportTimer?.cancel();
               _viewportTimer = Timer(const Duration(milliseconds: 280), _refreshViewportAirports);
               if (hasGesture && widget.onBoundsChanged != null) {
@@ -1054,10 +1408,22 @@ class _RadarScreenState extends State<RadarScreen> {
                   final lat = motion?.visLat ?? ac.latitude!;
                   final lon = motion?.visLon ?? ac.longitude!;
                   final angle = ((ac.trueTrack ?? 0) * math.pi) / 180.0;
+                  final typeCode = (meta?.typeCode ?? ac.typeCode ?? '').trim().toUpperCase();
+                  final brand = resolveAirlineBrand(
+                    callsign: ac.callsign,
+                    operatorIcao: meta?.operatorIcao,
+                    airlineName: meta?.owner,
+                  );
+                  final isMediumZoom = _mapZoom >= 6.8 && _mapZoom < 9.2;
+                  final isCloseZoom = _mapZoom >= 9.2;
+                  final showTag = !selected && (isMediumZoom || isCloseZoom);
+                  final mWidth = showTag ? 116.0 : (markerSize + 10);
+                  final mHeight = showTag ? (markerSize + 24) : (markerSize + 10);
+
                   return Marker(
                     point: LatLng(lat, lon),
-                    width: markerSize + 10,
-                    height: markerSize + 10,
+                    width: mWidth,
+                    height: mHeight,
                     child: GestureDetector(
                       onTap: () {
                         setState(() => _selectedGlobalAirport = null);
@@ -1067,41 +1433,90 @@ class _RadarScreenState extends State<RadarScreen> {
                         message: hasLivery
                             ? '${ac.displayName} · ★ ${meta.specialLivery}'
                             : ac.displayName,
-                        child: Container(
-                          decoration: selected
-                              ? BoxDecoration(
-                                  color: TimeToGoColors.royalBlue.withOpacity(0.20),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: TimeToGoColors.royalBlue.withOpacity(0.55),
-                                    width: 1.5,
-                                  ),
-                                )
-                              : (hasLivery
-                                  ? BoxDecoration(
-                                      color: const Color(0xFFF59E0B).withOpacity(0.22),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
-                                    )
-                                  : (phase.key == FlightPhaseKey.parked
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: markerSize + 8,
+                                  height: markerSize + 8,
+                                  decoration: selected
                                       ? BoxDecoration(
-                                          color: const Color(0xFF64748B).withOpacity(0.14),
+                                          color: TimeToGoColors.royalBlue.withOpacity(0.20),
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: const Color(0xFF64748B).withOpacity(0.4),
-                                            width: 1,
+                                            color: TimeToGoColors.royalBlue.withOpacity(0.55),
+                                            width: 1.5,
                                           ),
                                         )
-                                      : null)),
-                          alignment: Alignment.center,
-                          child: Transform.rotate(
-                            angle: angle,
-                            child: AircraftSilhouette(
-                              category: cat,
-                              color: color,
-                              size: markerSize,
+                                      : (hasLivery
+                                          ? BoxDecoration(
+                                              color: const Color(0xFFF59E0B).withOpacity(0.22),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
+                                            )
+                                          : (phase.key == FlightPhaseKey.parked
+                                              ? BoxDecoration(
+                                                  color: const Color(0xFF64748B).withOpacity(0.14),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: const Color(0xFF64748B).withOpacity(0.4),
+                                                    width: 1,
+                                                  ),
+                                                )
+                                              : null)),
+                                  alignment: Alignment.center,
+                                  child: Transform.rotate(
+                                    angle: angle,
+                                    child: AircraftSilhouette(
+                                      category: cat,
+                                      color: color,
+                                      size: markerSize,
+                                    ),
+                                  ),
+                                ),
+                                if (hasLivery)
+                                  const Positioned(
+                                    top: -2,
+                                    right: -2,
+                                    child: Icon(Icons.star, size: 11, color: Color(0xFFF59E0B)),
+                                  ),
+                              ],
                             ),
-                          ),
+                            if (showTag)
+                              Container(
+                                margin: const EdgeInsets.only(top: 1),
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F172A).withOpacity(0.78),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (isMediumZoom) ...[
+                                      AirlineBadge(brand: brand, size: 12),
+                                      const SizedBox(width: 3),
+                                    ],
+                                    Text(
+                                      isCloseZoom && typeCode.isNotEmpty
+                                          ? '${ac.displayName} · $typeCode'
+                                          : ac.displayName,
+                                      style: const TextStyle(
+                                        fontSize: 8.8,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -1193,8 +1608,15 @@ class _RadarScreenState extends State<RadarScreen> {
                 ),
               );
 
+              final hasSpottingFilter = _airlineFilter != null || _modelFilter != null || _specialOnly || _favoritesOnly;
               final actions = <Widget>[
                 liveryChip,
+                const SizedBox(width: 6),
+                _roundIconBtn(
+                  Icons.filter_list_alt,
+                  _openSpottingModeSheet,
+                  color: hasSpottingFilter ? const Color(0xFFD97706) : TimeToGoColors.deepNavy,
+                ),
                 const SizedBox(width: 6),
                 _roundIconBtn(Icons.camera_alt_outlined, _openSkyAr, color: TimeToGoColors.royalBlue),
                 const SizedBox(width: 6),
@@ -1496,12 +1918,14 @@ class _RadarScreenState extends State<RadarScreen> {
     );
     final style = kAircraftStyles[cat]!;
     final airlineName = _routeInfo?.airline?.name ?? meta?.owner ?? ac.originCountry;
-    final airlineCode = _routeInfo?.airline?.iata ??
-        _routeInfo?.airline?.icao ??
-        meta?.operatorIcao ??
-        (ac.callsign != null && ac.callsign!.length >= 3
-            ? ac.callsign!.substring(0, 3).toUpperCase()
-            : 'FL');
+    final brand = resolveAirlineBrand(
+      callsign: ac.callsign,
+      operatorIcao: _routeInfo?.airline?.icao ?? meta?.operatorIcao,
+      airlineName: airlineName,
+    );
+    final favKey = (meta?.registration ?? ac.registration ?? ac.icao24).toUpperCase();
+    final isFavAc = _spottingStore.isFavoriteAircraft(favKey);
+    final isFavAirline = _spottingStore.isFavoriteAirline(brand.icao);
     final routeProgress = _computeRouteProgress(ac);
     final activePhoto = (!_primaryPhotoFailed && meta?.photoUrl != null)
         ? meta!.photoUrl
@@ -1571,20 +1995,7 @@ class _RadarScreenState extends State<RadarScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.18),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white30),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                airlineCode.length > 3 ? airlineCode.substring(0, 3) : airlineCode,
-                                style: monoStyle(fontSize: 11, color: Colors.white),
-                              ),
-                            ),
+                            AirlineBadge(brand: brand, size: 36, allowNetworkLogo: true),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -1597,10 +2008,35 @@ class _RadarScreenState extends State<RadarScreen> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    meta?.registration ?? ac.icao24.toUpperCase(),
-                                    style: monoStyle(fontSize: 11, color: Colors.white70),
+                                    '${meta?.registration ?? ac.icao24.toUpperCase()}${(meta?.typeCode ?? ac.typeCode)?.isNotEmpty == true ? " · ${(meta?.typeCode ?? ac.typeCode)!.toUpperCase()}" : ""}',
+                                    style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: isFavAc ? 'Remove favorite aircraft' : 'Save favorite aircraft',
+                              onPressed: () async {
+                                await _spottingStore.toggleFavoriteAircraft(favKey);
+                                if (mounted) setState(() {});
+                              },
+                              icon: Icon(
+                                isFavAc ? Icons.star : Icons.star_border,
+                                color: isFavAc ? const Color(0xFFFBBF24) : Colors.white70,
+                                size: 22,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: isFavAirline ? 'Remove favorite airline' : 'Save favorite airline',
+                              onPressed: () async {
+                                await _spottingStore.toggleFavoriteAirline(brand.icao);
+                                if (mounted) setState(() {});
+                              },
+                              icon: Icon(
+                                isFavAirline ? Icons.favorite : Icons.favorite_border,
+                                color: isFavAirline ? const Color(0xFFFB7185) : Colors.white70,
+                                size: 20,
                               ),
                             ),
                             if (activePhoto != null && meta?.photographer != null)
@@ -1803,8 +2239,10 @@ class _RadarScreenState extends State<RadarScreen> {
                               ],
                             ],
                           )
-                        : Text('Route not publicly filed for ${ac.displayName}.',
-                            style: const TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted)),
+                        : Text(
+                            _routeVerificationNote ?? 'No verified active route for ${ac.displayName} — showing live position only.',
+                            style: const TextStyle(fontSize: 12, color: TimeToGoColors.slateMuted),
+                          ),
               ),
               const SizedBox(height: 10),
               Wrap(

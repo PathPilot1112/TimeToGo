@@ -719,7 +719,11 @@ class OpenSkyService {
     );
   }
 
-  Future<StatesResult> fetchStates({GeoBounds? bounds, String? icao24}) async {
+  Future<StatesResult> fetchStates({
+    GeoBounds? bounds,
+    String? icao24,
+    int? maxHubs,
+  }) async {
     final params = <String, String>{};
     if (icao24 != null && icao24.isNotEmpty) {
       params['icao24'] = icao24.toLowerCase();
@@ -774,7 +778,7 @@ class OpenSkyService {
     if (openSkyOk) {
       // Opportunistically enrich reg/type metadata from healthy adsb.lol
       if (!_isInCooldown('adsb.lol')) {
-        final adsbList = await _fetchAdsbFamily('adsb.lol', bounds: bounds, icao24: icao24);
+        final adsbList = await _fetchAdsbFamily('adsb.lol', bounds: bounds, icao24: icao24, maxHubs: maxHubs);
         for (final a in adsbList) {
           final existing = merged[a.icao24];
           if (existing != null) {
@@ -811,7 +815,7 @@ class OpenSkyService {
         if (!_isConfigured(id) || _isInCooldown(id)) continue;
         final list = id == 'flightradar24'
             ? await _fetchFlightradar24(bounds: bounds, icao24: icao24)
-            : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24);
+            : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24, maxHubs: maxHubs);
         if (list.isNotEmpty) {
           for (final a in list) {
             merged[a.icao24] = a;
@@ -829,7 +833,7 @@ class OpenSkyService {
           if (!_isConfigured(id) || !_isInCooldown(id)) continue;
           final list = id == 'flightradar24'
               ? await _fetchFlightradar24(bounds: bounds, icao24: icao24)
-              : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24);
+              : await _fetchAdsbFamily(id, bounds: bounds, icao24: icao24, maxHubs: maxHubs);
           if (list.isNotEmpty) {
             for (final a in list) {
               merged[a.icao24] = a;

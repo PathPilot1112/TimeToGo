@@ -257,7 +257,8 @@ class TestFlightsRepository implements FlightDataSource {
           routeProgress: progress,
           squawk: (2000 + ((i * 73) % 5700)).toString().padLeft(4, '0'),
           category: base.category,
-          isTestData: true,
+          hasRoute: true,
+          provider: 'test',
         ),
       );
     }

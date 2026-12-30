@@ -256,6 +256,45 @@ class AircraftLookupService {
     return null;
   }
 
+  /// Strict route resolution pipeline:
+  ///   ICAO24 -> Registration -> Active flight -> Callsign -> Origin/Destination
+  ///
+  /// Never infers destination from previous/historical flights. When no active
+  /// verified flight record exists, returns `route: null` so the UI displays only
+  /// callsign + live position without inventing a route.
+  Future<({AircraftMeta? meta, FlightRouteInfo? route, String verificationStatus})>
+      resolveVerifiedActiveFlight({
+    required String icao24,
+    String? activeCallsign,
+  }) async {
+    final meta = await lookup(icao24);
+    final cs = activeCallsign?.trim().toUpperCase() ?? '';
+    if (cs.isEmpty) {
+      return (
+        meta: meta,
+        route: null,
+        verificationStatus: 'No active callsign broadcasting — showing live position only.',
+      );
+    }
+    final route = await fetchRoute(cs);
+    final hasVerifiedEndpoints = route != null &&
+        ((route.origin?.icao?.isNotEmpty == true || route.origin?.iata?.isNotEmpty == true) ||
+            (route.destination?.icao?.isNotEmpty == true ||
+                route.destination?.iata?.isNotEmpty == true));
+    if (!hasVerifiedEndpoints) {
+      return (
+        meta: meta,
+        route: null,
+        verificationStatus: 'Unverified route for $cs — never inferred from previous flights.',
+      );
+    }
+    return (
+      meta: meta,
+      route: route,
+      verificationStatus: 'Matched: ${icao24.toUpperCase()} → ${meta?.registration ?? "reg n/a"} → $cs',
+    );
+  }
+
   ({String? url, String? photographer, String? link}) _extractPhoto(String body) {
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
