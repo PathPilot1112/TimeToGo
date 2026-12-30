@@ -30,6 +30,25 @@ ThemeData buildTimeToGoTheme() {
       surface: TimeToGoColors.pureWhite,
       onSurface: TimeToGoColors.ink,
     ),
+    chipTheme: ChipThemeData(
+      backgroundColor: const Color(0xFFE5E7EB),
+      selectedColor: const Color(0xFF374151),
+      disabledColor: const Color(0xFFD1D5DB),
+      side: const BorderSide(color: Color(0xFF6B7280), width: 1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      labelStyle: GoogleFonts.dmSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: const Color(0xFF111827),
+      ),
+      secondaryLabelStyle: GoogleFonts.dmSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+      ),
+      checkmarkColor: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    ),
     textTheme: baseText.copyWith(
       displaySmall: GoogleFonts.plusJakartaSans(
         fontSize: 32,

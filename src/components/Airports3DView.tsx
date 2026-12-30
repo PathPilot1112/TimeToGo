@@ -8,6 +8,8 @@ import {
   MapPin,
   Navigation,
   Plane,
+  PlaneLanding,
+  PlaneTakeoff,
   Radio,
   RefreshCw,
 } from 'lucide-react';
@@ -79,7 +81,9 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
   const [weather, setWeather] = useState<WeatherCurrent | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  const [boardFlights, setBoardFlights] = useState<OpenSkyFlight[]>([]);
+  const [depFlights, setDepFlights] = useState<OpenSkyFlight[]>([]);
+  const [arrFlights, setArrFlights] = useState<OpenSkyFlight[]>([]);
+  const [boardTab, setBoardTab] = useState<'departures' | 'arrivals'>('departures');
   const [boardLoading, setBoardLoading] = useState(false);
 
   const [selected, setSelected] = useState<SelectedFlightInfo | null>(null);
@@ -140,15 +144,16 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
   useEffect(() => {
     let cancelled = false;
     setBoardLoading(true);
-    setBoardFlights([]);
-    fetchAirportFlights('departure', airport.icao)
-      .then((res) => {
+    setDepFlights([]);
+    setArrFlights([]);
+    Promise.all([
+      fetchAirportFlights('departure', airport.icao).catch(() => ({ flights: [] as OpenSkyFlight[] })),
+      fetchAirportFlights('arrival', airport.icao).catch(() => ({ flights: [] as OpenSkyFlight[] })),
+    ])
+      .then(([depRes, arrRes]) => {
         if (cancelled) return;
-        const sorted = [...res.flights].sort((a, b) => b.firstSeen - a.firstSeen).slice(0, 8);
-        setBoardFlights(sorted);
-      })
-      .catch(() => {
-        if (!cancelled) setBoardFlights([]);
+        setDepFlights([...depRes.flights].sort((a, b) => b.firstSeen - a.firstSeen).slice(0, 12));
+        setArrFlights([...arrRes.flights].sort((a, b) => b.lastSeen - a.lastSeen).slice(0, 12));
       })
       .finally(() => {
         if (!cancelled) setBoardLoading(false);
@@ -245,24 +250,37 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
   );
 
   const sceneFlights: SceneFlight[] = useMemo(() => {
-    const list: SceneFlight[] = liveStates.slice(0, 40).map((s) => ({
-      icao24: s.icao24,
-      callsign: s.callsign?.trim() || s.icao24.toUpperCase(),
-      typeCode: s.typeCode ?? null,
-      lat: s.latitude!,
-      lon: s.longitude!,
-      altM: s.baro_altitude,
-      velocityMs: s.velocity,
-      headingDeg: s.true_track,
-      onGround: s.on_ground,
-      category: classifyAircraft({
-        typeCode: s.typeCode,
-        callsign: s.callsign,
-        baroAltitude: s.baro_altitude,
-        velocity: s.velocity,
+    const list: SceneFlight[] = liveStates.slice(0, 40).map((s) => {
+      const vr = s.vertical_rate ?? 0;
+      const alt = s.baro_altitude ?? 0;
+      const flightPhase: 'DEP' | 'ARR' | 'GND' | 'AIR' = s.on_ground
+        ? 'GND'
+        : vr > 1.8 && alt < 6500
+          ? 'DEP'
+          : vr < -1.8 && alt < 6500
+            ? 'ARR'
+            : 'AIR';
+      return {
+        icao24: s.icao24,
+        callsign: s.callsign?.trim() || s.icao24.toUpperCase(),
+        typeCode: s.typeCode ?? null,
+        lat: s.latitude!,
+        lon: s.longitude!,
+        altM: s.baro_altitude,
+        velocityMs: s.velocity,
+        headingDeg: s.true_track,
+        verticalRateMs: s.vertical_rate,
         onGround: s.on_ground,
-      }),
-    }));
+        flightPhase,
+        category: classifyAircraft({
+          typeCode: s.typeCode,
+          callsign: s.callsign,
+          baroAltitude: s.baro_altitude,
+          velocity: s.velocity,
+          onGround: s.on_ground,
+        }),
+      };
+    });
 
     if (selected) {
       if (!selected.live || !list.some((f) => f.icao24 === selected.icao24)) {
@@ -277,6 +295,7 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
           velocityMs: selected.velocityMs,
           headingDeg: selected.headingDeg,
           onGround: selected.onGround,
+          flightPhase: selected.onGround ? 'GND' : selected.originHint === airport.icao ? 'DEP' : selected.destHint === airport.icao ? 'ARR' : 'AIR',
           category: classifyAircraft({
             typeCode,
             callsign: selected.callsign,
@@ -294,7 +313,7 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
       }
     }
     return list;
-  }, [liveStates, selected, selectedMeta]);
+  }, [liveStates, selected, selectedMeta, airport.icao]);
 
   const sceneRoute: SceneRoute | null = useMemo(() => {
     if (!routeInfo) return null;
@@ -338,22 +357,22 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
     : null;
 
   return (
-    <div className="flex-1 bg-[#F4F7FC] min-h-[calc(100vh-56px)] md:min-h-screen flex flex-col">
+    <div className="flex-1 bg-[#E5E7EB] min-h-[calc(100vh-56px)] md:min-h-screen flex flex-col">
       <div className="p-4 md:p-6 flex flex-col gap-4 max-w-[1500px] mx-auto w-full">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#0B1F4D] flex items-center gap-2">
-              <Box className="w-6 h-6 text-[#1F5BFF]" />
+            <h1 className="font-display text-2xl md:text-3xl font-extrabold tracking-tight text-[#1F2937] flex items-center gap-2">
+              <Box className="w-6 h-6 text-[#374151]" />
               World Airports 3D
             </h1>
-            <p className="text-sm text-[#526074] mt-0.5">
-              Top 10 busiest airports, live aircraft mapped in 3D, and route coordinates on the model.
+            <p className="text-sm text-[#4B5563] mt-0.5">
+              Top 10 busiest airports in grey architectural view with live takeoff/landing traffic and schedule boards.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-white shadow-sm text-xs font-semibold text-[#0F172A] hover:text-[#1F5BFF]"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#F3F4F6] border border-[#9CA3AF] text-xs font-semibold text-[#111827] hover:bg-white"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${liveLoading ? 'animate-spin' : ''}`} />
             Refresh live
@@ -371,14 +390,14 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                 onClick={() => setAirport(apt)}
                 className={`shrink-0 px-3.5 py-2 rounded-2xl border text-left transition-all ${
                   active
-                    ? 'bg-[#0B1F4D] border-[#0B1F4D] text-white shadow-md'
-                    : 'bg-white border-white text-[#0F172A] hover:border-[#1F5BFF]/40 shadow-sm'
+                    ? 'bg-[#374151] border-[#1F2937] text-white shadow-sm'
+                    : 'bg-[#F3F4F6] border-[#9CA3AF] text-[#111827] hover:bg-white'
                 }`}
               >
                 <div className="flex items-center gap-1.5">
                   <span
                     className={`font-mono text-[10px] font-bold ${
-                      active ? 'text-[#7DD3FC]' : 'text-[#94A3B8]'
+                      active ? 'text-[#D1D5DB]' : 'text-[#6B7280]'
                     }`}
                   >
                     #{apt.rank}
@@ -386,7 +405,7 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                   <span className="font-display text-sm font-extrabold">{apt.iata}</span>
                 </div>
                 <div
-                  className={`text-[10px] whitespace-nowrap ${active ? 'text-white/75' : 'text-[#64748B]'}`}
+                  className={`text-[10px] whitespace-nowrap ${active ? 'text-[#E5E7EB]' : 'text-[#4B5563]'}`}
                 >
                   {apt.city} · {apt.passengersM}M
                 </div>
@@ -398,7 +417,7 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* 3D viewport */}
           <section className="lg:col-span-8 flex flex-col gap-3">
-            <div className="relative rounded-[28px] overflow-hidden border border-white shadow-[0_20px_50px_rgba(11,31,77,0.16)] h-[54vh] min-h-[420px] lg:h-[590px] bg-[#060F22]">
+            <div className="relative rounded-[24px] overflow-hidden border border-[#6B7280] shadow-lg h-[56vh] min-h-[440px] lg:h-[600px] bg-[#2E333B]">
               <Airport3DScene
                 airport={airport}
                 flights={sceneFlights}
@@ -432,69 +451,40 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                 }}
               />
 
-              {/* Airport info overlay */}
-              <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2 pointer-events-none">
-                <div className="glass-dark text-white rounded-2xl px-3.5 py-2.5 border border-white/15 max-w-[70%]">
-                  <div className="flex items-center gap-2">
-                    <span className="font-display text-lg font-extrabold">{airport.iata}</span>
-                    <span className="font-mono text-[11px] text-[#7DD3FC]">{airport.icao}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/15">
-                      #{airport.rank} busiest · {airport.passengersM}M pax
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-white/85 truncate">{airport.name}</p>
-                  <p className="font-mono text-[10px] text-white/65">
-                    {airport.lat.toFixed(4)}°, {airport.lon.toFixed(4)}° · {airport.runwaysLabel}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1.5 pointer-events-auto">
-                  {weather && (
-                    <div className="glass-dark text-white rounded-2xl px-3 py-2 border border-white/15 text-right">
-                      <div className="font-display text-lg font-bold leading-none">
-                        {Math.round(weather.temperature_2m)}°C
-                      </div>
-                      <div className="text-[10px] text-white/75 mt-0.5">
-                        {weatherCodeLabel(weather.weather_code)}
-                      </div>
-                      <div className="font-mono text-[10px] text-[#7DD3FC]">
-                        {Math.round(weather.wind_speed_10m)} kts{' '}
-                        {compassDirection(weather.wind_direction_10m)}
-                      </div>
+              {/* Weather & Radar Button top-right */}
+              <div className="absolute top-3.5 right-3.5 z-10 flex flex-col items-end gap-1.5">
+                {weather && (
+                  <div className="bg-[#23272E]/92 text-white rounded-2xl px-3 py-2 border border-white/15 text-right">
+                    <div className="font-display text-base font-bold leading-none">
+                      {Math.round(weather.temperature_2m)}°C
                     </div>
-                  )}
-                  {onOpenRadar && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenRadar(airport.lat, airport.lon)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1F5BFF] hover:bg-[#1749D1] text-white text-[11px] font-semibold shadow"
-                    >
-                      <Compass className="w-3.5 h-3.5" />
-                      Open on Radar
-                    </button>
-                  )}
-                </div>
+                    <div className="text-[10px] text-[#D1D5DB] mt-0.5">
+                      {weatherCodeLabel(weather.weather_code)}
+                    </div>
+                    <div className="font-mono text-[10px] text-[#E5E7EB]">
+                      {Math.round(weather.wind_speed_10m)} kts{' '}
+                      {compassDirection(weather.wind_direction_10m)}
+                    </div>
+                  </div>
+                )}
+                {onOpenRadar && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenRadar(airport.lat, airport.lon)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#374151] hover:bg-[#4B5563] border border-white/20 text-white text-[11px] font-semibold shadow"
+                  >
+                    <Compass className="w-3.5 h-3.5" />
+                    Open on Radar
+                  </button>
+                )}
               </div>
 
-              {/* Legend / hint */}
-              <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                <div className="glass-dark text-white/85 rounded-full px-3 py-1.5 text-[10.5px] flex items-center gap-2">
-                  <Navigation className="w-3 h-3 text-[#7DD3FC]" />
-                  Drag to orbit · Scroll to zoom · Tap an aircraft model
-                </div>
-                <div className="glass-dark text-white/85 rounded-full px-3 py-1.5 text-[10.5px] flex items-center gap-2.5">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#1F5BFF] inline-block" /> Jumbo
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#38BDF8] inline-block" /> Jet
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#F59E0B] inline-block" /> Selected
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block" /> Route
-                  </span>
-                </div>
+              {/* Compact legend top-center/bottom-left */}
+              <div className="absolute bottom-3 left-3 z-10 hidden sm:flex items-center gap-2.5 bg-[#23272E]/90 text-[#E5E7EB] border border-white/15 rounded-full px-3 py-1 text-[10px]">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#10B981]" /> Takeoff (DEP)</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#F97316]" /> Landing (ARR)</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#E5E7EB]" /> Air / Ground</span>
+                <span className="flex items-center gap-1"><Navigation className="w-2.5 h-2.5" /> Drag / Scroll</span>
               </div>
 
               {selected && (
@@ -639,11 +629,21 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
                             </div>
                           </div>
                         </div>
+                        {routeInfo.intermediateStops && routeInfo.intermediateStops.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-[#374151] bg-[#E5E7EB] rounded-lg px-2 py-1">
+                            <span className="font-semibold">Via:</span>
+                            {routeInfo.intermediateStops.map((stop, si) => (
+                              <span key={`${stop.icao || stop.iata}-${si}`} className="px-1.5 py-0.5 rounded bg-white border border-[#CBD5E1]">
+                                {stop.iata || stop.icao}
+                                {stop.city ? ` (${stop.city})` : ''}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         {sceneRoute?.origin && sceneRoute.destination && (
-                          <p className="text-[10px] text-[#64748B] bg-[#F4F7FC] rounded-lg px-2 py-1.5">
+                          <p className="text-[10px] text-[#4B5563] bg-[#E5E7EB] rounded-lg px-2 py-1.5">
                             Route arc mapped on the 3D model from {sceneRoute.origin.label} to{' '}
-                            {sceneRoute.destination.label}. Both endpoints show their coordinates on
-                            the model.
+                            {sceneRoute.destination.label}.
                           </p>
                         )}
                       </>
@@ -719,39 +719,76 @@ export function Airports3DView({ onOpenRadar }: Airports3DViewProps) {
               )}
             </div>
 
-            {/* Recent departure board */}
-            <div className="bg-white rounded-[24px] border border-white shadow-sm p-4 flex flex-col gap-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-sm font-bold text-[#0B1F4D] flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-[#1F5BFF]" />
-                  Recent Departures from {airport.iata}
+            {/* Departures & Arrivals Schedule Board */}
+            <div className="bg-[#F3F4F6] rounded-[22px] border border-[#CBD5E1] shadow-sm p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-[#1F2937] flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#374151]" />
+                  Schedule Board · {airport.iata}
                 </h2>
-                {boardLoading && <RefreshCw className="w-3.5 h-3.5 text-[#1F5BFF] animate-spin" />}
+                {boardLoading && <RefreshCw className="w-3.5 h-3.5 text-[#374151] animate-spin" />}
               </div>
-              {boardFlights.length === 0 ? (
-                <p className="text-[11px] text-[#64748B] bg-[#F4F7FC] rounded-2xl p-3">
-                  {boardLoading ? 'Loading departure board…' : 'No recent departures logged.'}
+              <div className="grid grid-cols-2 gap-1.5 bg-[#E5E7EB] p-1 rounded-xl border border-[#CBD5E1]">
+                <button
+                  type="button"
+                  onClick={() => setBoardTab('departures')}
+                  className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                    boardTab === 'departures'
+                      ? 'bg-[#374151] text-white'
+                      : 'text-[#374151] hover:bg-white'
+                  }`}
+                >
+                  <PlaneTakeoff className="w-3.5 h-3.5" />
+                  Departures ({depFlights.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBoardTab('arrivals')}
+                  className={`inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                    boardTab === 'arrivals'
+                      ? 'bg-[#374151] text-white'
+                      : 'text-[#374151] hover:bg-white'
+                  }`}
+                >
+                  <PlaneLanding className="w-3.5 h-3.5" />
+                  Arrivals ({arrFlights.length})
+                </button>
+              </div>
+              {(boardTab === 'departures' ? depFlights : arrFlights).length === 0 ? (
+                <p className="text-[11px] text-[#4B5563] bg-[#E5E7EB] rounded-2xl p-3">
+                  {boardLoading
+                    ? `Loading ${boardTab} board…`
+                    : `No recent ${boardTab} logged for ${airport.iata}.`}
                 </p>
               ) : (
-                <div className="flex flex-col gap-1">
-                  {boardFlights.map((fl, idx) => (
-                    <button
-                      key={`${fl.icao24}-${fl.firstSeen}-${idx}`}
-                      type="button"
-                      onClick={() => selectFromBoard(fl)}
-                      className="px-2.5 py-2 rounded-xl text-left hover:bg-[#1F5BFF]/10 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#0F172A] truncate">
-                          {fl.callsign?.trim() || fl.icao24.toUpperCase()}
+                <div className="flex flex-col gap-1 max-h-60 overflow-y-auto">
+                  {(boardTab === 'departures' ? depFlights : arrFlights).map((fl, idx) => {
+                    const ts = boardTab === 'departures' ? fl.firstSeen : fl.lastSeen;
+                    const hhmm = ts ? new Date(ts * 1000).toISOString().slice(11, 16) + 'Z' : '—';
+                    return (
+                      <button
+                        key={`${fl.icao24}-${ts}-${idx}`}
+                        type="button"
+                        onClick={() => selectFromBoard(fl)}
+                        className="px-2.5 py-2 rounded-xl text-left bg-white/70 hover:bg-white border border-[#D1D5DB] flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[#111827] flex items-center gap-1.5 truncate">
+                            {boardTab === 'departures' ? (
+                              <PlaneTakeoff className="w-3 h-3 text-emerald-600 shrink-0" />
+                            ) : (
+                              <PlaneLanding className="w-3 h-3 text-orange-600 shrink-0" />
+                            )}
+                            <span>{fl.callsign?.trim() || fl.icao24.toUpperCase()}</span>
+                          </div>
+                          <div className="font-mono text-[10px] text-[#4B5563]">
+                            {fl.estDepartureAirport || '????'} → {fl.estArrivalAirport || '????'} · {hhmm}
+                          </div>
                         </div>
-                        <div className="font-mono text-[10px] text-[#64748B]">
-                          {fl.estDepartureAirport || '????'} → {fl.estArrivalAirport || '????'}
-                        </div>
-                      </div>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[#1F5BFF] shrink-0" />
-                    </button>
-                  ))}
+                        <ArrowUpRight className="w-3.5 h-3.5 text-[#374151] shrink-0" />
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

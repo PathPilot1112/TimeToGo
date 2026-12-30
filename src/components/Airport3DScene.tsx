@@ -8,6 +8,7 @@ import type { AircraftCategory } from '../lib/aircraftTypes';
 import { formatSpecSummary, resolveAircraftSpec, type AircraftSpec } from '../lib/aircraftSpecs';
 import { createDetailedAircraft } from './airport3d/aircraftBuilder';
 import { buildStructuredTerminalComplex } from './airport3d/airportLayouts';
+import { AircraftModelInspector } from './AircraftModelInspector';
 
 export interface SceneFlight {
   icao24: string;
@@ -18,8 +19,10 @@ export interface SceneFlight {
   altM: number | null;
   velocityMs: number | null;
   headingDeg: number | null;
+  verticalRateMs?: number | null;
   onGround: boolean;
   category: AircraftCategory;
+  flightPhase?: 'DEP' | 'ARR' | 'GND' | 'AIR';
 }
 
 export interface SceneRoutePoint {
@@ -51,25 +54,25 @@ interface CameraPreset {
 }
 
 const CAMERA_PRESETS: CameraPreset[] = [
-  { id: 'overview', label: 'Overview', pos: [42, 26, 48], target: [0, 1.5, 2] },
-  { id: 'gates', label: 'Gates & Fleet', pos: [14, 7.2, -16], target: [0, 1.2, -2] },
-  { id: 'tower', label: 'ATC Tower', pos: [26, 13, 18], target: [13, 7.0, 8] },
-  { id: 'approach', label: 'Approach', pos: [-48, 12, 14], target: [0, 1.5, 0] },
-  { id: 'top', label: 'Top-Down', pos: [0, 88, 12], target: [0, 0, 0] },
+  { id: 'overview', label: 'Overview', pos: [24, 15, 29], target: [0, 1.3, 0] },
+  { id: 'gates', label: 'Gates & Fleet', pos: [9.5, 4.2, -10.5], target: [0, 1.3, -1.8] },
+  { id: 'tower', label: 'ATC Tower', pos: [19, 10, 13.5], target: [12, 6.2, 7] },
+  { id: 'approach', label: 'Approach', pos: [-30, 8.2, 9], target: [0, 1.2, 0] },
+  { id: 'top', label: 'Top-Down', pos: [0, 56, 6], target: [0, 0, 0] },
 ];
 
-/** 1 world unit = 100 m near the airport model */
-const UNITS_PER_METRE = 1 / 100;
-/** 1 degree of latitude ≈ 111.32 km → world units at true local scale */
-const UNITS_PER_DEG = 1113.2;
+/** 1 degree of latitude ≈ 111.32 km */
+const KM_PER_DEG = 111.32;
+/** Runway/apron world scale: 1 metre = 0.01 scene units (3 km runway ≈ 30 units) */
+const UNITS_PER_METRE = 0.01;
 
 const CATEGORY_COLOR: Record<AircraftCategory, string> = {
-  a380: '#1F5BFF',
-  quadHeavy: '#0284C7',
-  wideTwin: '#0EA5E9',
-  narrowJet: '#38BDF8',
-  military: '#64748B',
-  small: '#94A3B8',
+  a380: '#E5E7EB',
+  quadHeavy: '#D1D5DB',
+  wideTwin: '#CBD5E1',
+  narrowJet: '#F3F4F6',
+  military: '#9CA3AF',
+  small: '#D4D4D8',
   heli: '#F59E0B',
 };
 
@@ -136,20 +139,18 @@ function makeGrassTexture(maxAniso: number, desert: boolean): THREE.CanvasTextur
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = desert ? '#3B3426' : '#193524';
+  ctx.fillStyle = desert ? '#525252' : '#4B525C';
   ctx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 16; i++) {
     ctx.fillStyle = i % 2 === 0
-      ? (desert ? 'rgba(255,235,200,0.04)' : 'rgba(90,180,120,0.07)')
-      : (desert ? 'rgba(20,15,10,0.06)' : 'rgba(5,20,12,0.09)');
+      ? 'rgba(255,255,255,0.035)'
+      : 'rgba(0,0,0,0.05)';
     ctx.fillRect(i * 32, 0, 32, 512);
   }
   for (let i = 0; i < 3200; i++) {
     const x = (i * 73) % 512;
     const y = (i * 197 + Math.floor(i / 7) * 31) % 512;
-    ctx.fillStyle = i % 3 === 0
-      ? (desert ? 'rgba(210,180,130,0.12)' : 'rgba(110,190,115,0.1)')
-      : 'rgba(0,0,0,0.12)';
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(229,231,235,0.07)' : 'rgba(0,0,0,0.1)';
     ctx.fillRect(x, y, 2, 2);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -166,9 +167,9 @@ function makeApronTexture(maxAniso: number): THREE.CanvasTexture {
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#6B7280';
   ctx.fillRect(0, 0, 512, 512);
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
+  ctx.strokeStyle = 'rgba(31, 41, 55, 0.35)';
   ctx.lineWidth = 2;
   for (let x = 0; x <= 512; x += 64) {
     ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
@@ -204,7 +205,7 @@ function makeRunwayTexture(ident: string, maxAniso: number): THREE.CanvasTexture
   c.width = 256;
   c.height = 1024;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#1E293B';
+  ctx.fillStyle = '#262B33';
   ctx.fillRect(0, 0, 256, 1024);
 
   for (let i = 0; i < 1600; i++) {
@@ -257,19 +258,19 @@ function makeTerminalGlassTexture(maxAniso: number): THREE.CanvasTexture {
   c.height = 128;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, '#1E3A8A');
-  grad.addColorStop(0.5, '#0F2557');
-  grad.addColorStop(1, '#1E293B');
+  grad.addColorStop(0, '#6B7280');
+  grad.addColorStop(0.5, '#4B5563');
+  grad.addColorStop(1, '#374151');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 128);
   for (let x = 0; x < 512; x += 16) {
     const lit = (x / 16) % 3 !== 0;
-    ctx.fillStyle = lit ? 'rgba(253, 230, 138, 0.34)' : 'rgba(56, 189, 248, 0.22)';
+    ctx.fillStyle = lit ? 'rgba(255, 247, 237, 0.28)' : 'rgba(229, 231, 235, 0.16)';
     ctx.fillRect(x + 2, 18, 12, 34);
-    ctx.fillStyle = (x / 16) % 2 === 0 ? 'rgba(186, 230, 253, 0.28)' : 'rgba(253, 224, 71, 0.24)';
+    ctx.fillStyle = (x / 16) % 2 === 0 ? 'rgba(243, 244, 246, 0.22)' : 'rgba(254, 240, 138, 0.18)';
     ctx.fillRect(x + 2, 68, 12, 40);
   }
-  ctx.fillStyle = '#0B162C';
+  ctx.fillStyle = '#1F2937';
   for (let x = 0; x < 512; x += 16) {
     ctx.fillRect(x, 0, 2, 128);
   }
@@ -281,22 +282,28 @@ function makeTerminalGlassTexture(maxAniso: number): THREE.CanvasTexture {
   return tex;
 }
 
-function makeLabelSprite(text: string, color = '#E2F2FF', scale = 1): THREE.Sprite {
+function makeLabelSprite(
+  text: string,
+  color = '#F9FAFB',
+  scale = 1,
+  borderColor = 'rgba(229, 231, 235, 0.55)',
+  bgColor = 'rgba(31, 36, 43, 0.90)'
+): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, 512, 128);
-    ctx.font = 'bold 48px "DM Sans", Arial, sans-serif';
-    const width = Math.min(496, ctx.measureText(text).width + 48);
-    ctx.fillStyle = 'rgba(6, 17, 42, 0.86)';
+    ctx.font = 'bold 42px "DM Sans", Arial, sans-serif';
+    const width = Math.min(498, ctx.measureText(text).width + 54);
+    ctx.fillStyle = bgColor;
     const x0 = (512 - width) / 2;
     ctx.beginPath();
-    ctx.roundRect(x0, 22, width, 84, 28);
+    ctx.roundRect(x0, 22, width, 84, 26);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(148, 197, 255, 0.45)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 3.5;
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
@@ -307,7 +314,7 @@ function makeLabelSprite(text: string, color = '#E2F2FF', scale = 1): THREE.Spri
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(7.4 * scale, 1.85 * scale, 1);
+  sprite.scale.set(8.2 * scale, 2.05 * scale, 1);
   sprite.renderOrder = 10;
   return sprite;
 }
@@ -331,7 +338,7 @@ function buildAirportModel(airport: TopAirport3D, maxAniso: number, isSoftwareGl
   if (hasBayWater) {
     const bay = new THREE.Mesh(
       new THREE.PlaneGeometry(340, 140),
-      new THREE.MeshStandardMaterial({ color: '#0C3B5E', roughness: 0.16, metalness: 0.72 })
+      new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.25, metalness: 0.5 })
     );
     bay.rotation.x = -Math.PI / 2;
     bay.position.set(60, -0.01, -98);
@@ -573,8 +580,8 @@ function buildAirportModel(airport: TopAirport3D, maxAniso: number, isSoftwareGl
     group.add(head);
   }
 
-  const label = makeLabelSprite(`${airport.iata} · ${airport.city}`, '#7DD3FC', 1.45);
-  label.position.set(0, 15.2, 6);
+  const label = makeLabelSprite(`${airport.iata} · ${airport.city}`, '#FFFFFF', 1.45, 'rgba(255,255,255,0.65)', 'rgba(31, 36, 43, 0.92)');
+  label.position.set(0, 14.5, 6);
   group.add(label);
 
   return group;
@@ -600,6 +607,7 @@ export function Airport3DScene({
   const [dockOpen, setDockOpen] = useState(true);
   const [activePreset, setActivePreset] = useState<CameraPresetId>('overview');
   const [inspected, setInspected] = useState<InspectedSpec | null>(null);
+  const [inspectorType, setInspectorType] = useState<string | null>(null);
 
   const onSelectRef = useRef(onSelectFlight);
   onSelectRef.current = onSelectFlight;
@@ -654,19 +662,19 @@ export function Airport3DScene({
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#07132A');
-    scene.fog = new THREE.Fog('#07132A', 130, 480);
+    scene.background = new THREE.Color('#2E333B');
+    scene.fog = new THREE.Fog('#2E333B', 110, 380);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.5, 1600);
-    camera.position.set(42, 26, 48);
+    const camera = new THREE.PerspectiveCamera(44, width / height, 0.5, 1200);
+    camera.position.set(30, 19, 36);
 
-    const hemi = new THREE.HemisphereLight('#BFDBFE', '#172554', 1.1);
+    const hemi = new THREE.HemisphereLight('#F3F4F6', '#374151', 1.35);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight('#FFF7ED', 1.85);
+    const sun = new THREE.DirectionalLight('#FFFFFF', 1.7);
     sun.position.set(48, 72, 34);
     sun.castShadow = !isSoftwareGl;
     sun.shadow.mapSize.width = 1024;
@@ -680,26 +688,26 @@ export function Airport3DScene({
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.02;
     scene.add(sun);
-    const rim = new THREE.DirectionalLight('#38BDF8', 0.65);
+    const rim = new THREE.DirectionalLight('#D1D5DB', 0.7);
     rim.position.set(-55, 28, -45);
     scene.add(rim);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(1400, 1400),
-      new THREE.MeshStandardMaterial({ color: '#061124', roughness: 1 })
+      new THREE.PlaneGeometry(1200, 1200),
+      new THREE.MeshStandardMaterial({ color: '#393E46', roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.22;
     scene.add(ground);
 
-    const grid = new THREE.GridHelper(900, 90, '#1E3A8A', '#12264A');
+    const grid = new THREE.GridHelper(600, 60, '#6B7280', '#4B5563');
     grid.position.y = -0.19;
     (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.25;
+    (grid.material as THREE.Material).opacity = 0.35;
     scene.add(grid);
 
-    const northSprite = makeLabelSprite('N ↑', '#93C5FD', 0.95);
-    northSprite.position.set(0, 1.5, -78);
+    const northSprite = makeLabelSprite('N ↑', '#E5E7EB', 0.9);
+    northSprite.position.set(0, 1.5, -56);
     scene.add(northSprite);
 
     const airportGroup = buildAirportModel(airport, maxAniso, isSoftwareGl);
@@ -898,35 +906,70 @@ export function Airport3DScene({
     clearGroup(dynamicGroup);
 
     const cosLat = Math.cos(THREE.MathUtils.degToRad(airport.lat));
-    const toLocal = (lat: number, lon: number): [number, number] => [
-      (lon - airport.lon) * cosLat * UNITS_PER_DEG,
-      -(lat - airport.lat) * UNITS_PER_DEG,
-    ];
+    // Non-linear radial compression keeps planes within 120 km clearly visible around the airfield
+    const toLocal = (lat: number, lon: number): [number, number] => {
+      const dxKm = (lon - airport.lon) * cosLat * KM_PER_DEG;
+      const dzKm = -(lat - airport.lat) * KM_PER_DEG;
+      const distKm = Math.hypot(dxKm, dzKm);
+      if (distKm < 0.001) return [0, 0];
+      const worldR = distKm <= 6 ? distKm * 3.0 : 18 + Math.log1p((distKm - 6) * 0.28) * 14.5;
+      return [(dxKm / distKm) * worldR, (dzKm / distKm) * worldR];
+    };
+
+    const resolvePhase = (fl: SceneFlight): 'DEP' | 'ARR' | 'GND' | 'AIR' => {
+      if (fl.flightPhase) return fl.flightPhase;
+      if (fl.onGround) return 'GND';
+      const vr = fl.verticalRateMs ?? 0;
+      const alt = fl.altM ?? 0;
+      if (vr > 1.8 && alt < 6500) return 'DEP';
+      if (vr < -1.8 && alt < 6500) return 'ARR';
+      return 'AIR';
+    };
 
     for (const fl of flights) {
       const [x, z] = toLocal(fl.lat, fl.lon);
-      if (Math.hypot(x, z) > 580) continue;
+      if (Math.hypot(x, z) > 85) continue;
       const selected = fl.icao24 === selectedIcao;
-      const color = selected ? '#F59E0B' : CATEGORY_COLOR[fl.category];
+      const phase = resolvePhase(fl);
+      const color = selected
+        ? '#F59E0B'
+        : phase === 'DEP'
+          ? '#10B981'
+          : phase === 'ARR'
+            ? '#F97316'
+            : CATEGORY_COLOR[fl.category];
       const spec = resolveAircraftSpec(fl.typeCode, fl.category);
       const model = createDetailedAircraft(spec, color, selected, {
-        showGear: fl.onGround || (fl.altM ?? 9999) < 500,
-        unitScale: selected ? 1.45 : 1.15,
+        showGear: fl.onGround || (fl.altM ?? 9999) < 700,
+        unitScale: selected ? 2.25 : 1.9,
       });
       const altitudeU = fl.onGround
         ? 0
-        : Math.min(1, Math.max(0, fl.altM ?? 0) / 12500) * 6.5 + 0.5;
-      model.position.set(x, fl.onGround ? 0.06 : 0.14 + altitudeU, z);
+        : Math.min(1, Math.max(0, fl.altM ?? 0) / 11500) * 10.5 + 1.0;
+      model.position.set(x, fl.onGround ? 0.08 : 0.2 + altitudeU, z);
       if (fl.headingDeg !== null && Number.isFinite(fl.headingDeg)) {
         model.rotation.y = -THREE.MathUtils.degToRad(fl.headingDeg);
       }
       model.userData.icao24 = fl.icao24;
 
-      const labelText = selected
-        ? `${fl.callsign} · ${spec.typeCode}`
-        : fl.callsign;
-      const label = makeLabelSprite(labelText, selected ? '#FDE68A' : '#E2F2FF', selected ? 1.15 : 0.78);
-      label.position.set(0, Math.max(1.8, spec.tailHeightM * 0.075) + (fl.onGround ? 0 : altitudeU * 0.14), 0);
+      const phaseIcon = phase === 'DEP' ? '↗ DEP' : phase === 'ARR' ? '↘ ARR' : phase === 'GND' ? '● GND' : '✈ AIR';
+      const badgeColor = selected
+        ? '#FDE68A'
+        : phase === 'DEP'
+          ? '#6EE7B7'
+          : phase === 'ARR'
+            ? '#FDBA74'
+            : '#F3F4F6';
+      const borderColor = selected
+        ? 'rgba(245,158,11,0.9)'
+        : phase === 'DEP'
+          ? 'rgba(16,185,129,0.85)'
+          : phase === 'ARR'
+            ? 'rgba(249,115,22,0.85)'
+            : 'rgba(229,231,235,0.55)';
+      const typeTag = fl.typeCode ? ` · ${fl.typeCode}` : '';
+      const label = makeLabelSprite(`${phaseIcon} · ${fl.callsign}${typeTag}`, badgeColor, selected ? 1.15 : 0.88, borderColor);
+      label.position.set(0, Math.max(2.3, spec.tailHeightM * 0.09) + (fl.onGround ? 0.35 : 0.9), 0);
       model.add(label);
       dynamicGroup.add(model);
 
@@ -937,9 +980,9 @@ export function Airport3DScene({
             new THREE.Vector3(x, model.position.y, z),
           ]),
           new THREE.LineBasicMaterial({
-            color: selected ? '#F59E0B' : '#38BDF8',
+            color: selected ? '#F59E0B' : phase === 'DEP' ? '#10B981' : phase === 'ARR' ? '#F97316' : '#CBD5E1',
             transparent: true,
-            opacity: selected ? 0.7 : 0.28,
+            opacity: selected ? 0.85 : 0.45,
           })
         );
         dynamicGroup.add(stem);
@@ -968,7 +1011,7 @@ export function Airport3DScene({
       dynamicGroup.add(
         new THREE.Line(
           new THREE.BufferGeometry().setFromPoints(curve.getPoints(72)),
-          new THREE.LineBasicMaterial({ color: '#38BDF8', transparent: true, opacity: 0.95 })
+          new THREE.LineBasicMaterial({ color: '#E5E7EB', transparent: true, opacity: 0.92 })
         )
       );
       const groundLine = new THREE.Line(
@@ -976,14 +1019,14 @@ export function Airport3DScene({
           new THREE.Vector3(start.x, 0.16, start.z),
           new THREE.Vector3(end.x, 0.16, end.z),
         ]),
-        new THREE.LineDashedMaterial({ color: '#1F5BFF', dashSize: 1.2, gapSize: 1.2, transparent: true, opacity: 0.55 })
+        new THREE.LineDashedMaterial({ color: '#9CA3AF', dashSize: 1.2, gapSize: 1.2, transparent: true, opacity: 0.65 })
       );
       groundLine.computeLineDistances();
       dynamicGroup.add(groundLine);
 
       for (const [pt, col, text, textCol] of [
-        [start, '#F59E0B', `${route.origin.label} ${route.origin.lat.toFixed(2)}°, ${route.origin.lon.toFixed(2)}°`, '#FDE68A'],
-        [end, '#22D3EE', `${route.destination.label} ${route.destination.lat.toFixed(2)}°, ${route.destination.lon.toFixed(2)}°`, '#A5F3FC'],
+        [start, '#10B981', `↗ DEP ${route.origin.label} (${route.origin.lat.toFixed(2)}°, ${route.origin.lon.toFixed(2)}°)`, '#6EE7B7'],
+        [end, '#F97316', `↘ ARR ${route.destination.label} (${route.destination.lat.toFixed(2)}°, ${route.destination.lon.toFixed(2)}°)`, '#FDBA74'],
       ] as const) {
         const marker = new THREE.Mesh(
           new THREE.SphereGeometry(0.85, 18, 12),
@@ -991,8 +1034,8 @@ export function Airport3DScene({
         );
         marker.position.copy(pt);
         dynamicGroup.add(marker);
-        const lbl = makeLabelSprite(text, textCol, 1.0);
-        lbl.position.set(pt.x, pt.y + 2.5, pt.z);
+        const lbl = makeLabelSprite(text, textCol, 0.95);
+        lbl.position.set(pt.x, pt.y + 2.6, pt.z);
         dynamicGroup.add(lbl);
       }
     }
@@ -1004,62 +1047,80 @@ export function Airport3DScene({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[380px] bg-[#07132A] overflow-hidden">
+    <div className="relative w-full h-full min-h-[380px] bg-[#2E333B] overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
 
       {/* Minimal Top-Left Hub Badge + Optional Clicked Aircraft Spec Readout */}
-      <div className="absolute top-3.5 left-3.5 z-10 max-w-[340px] px-3.5 py-2 rounded-2xl bg-[#07132A]/92 border border-white/15 text-white">
+      <div className="absolute top-3.5 left-3.5 z-10 max-w-[330px] px-3.5 py-2 rounded-2xl bg-[#23272E]/92 border border-white/15 text-white">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-bold text-[#38BDF8]">{airport.iata}</span>
-          <span className="text-xs font-semibold">{airport.city} · 3D Airfield</span>
+          <span className="font-mono text-xs font-bold text-[#E5E7EB]">{airport.iata}</span>
+          <span className="text-xs font-semibold text-white">{airport.city} · 3D Airfield</span>
         </div>
-        <p className="text-[10px] text-white/65 mt-0.5">
-          {airport.runwaysLabel} · Tap any jet for exact size &amp; engine specs
+        <p className="text-[10px] text-[#CBD5E1] mt-0.5">
+          {airport.runwaysLabel} · {flights.length} aircraft plotted
         </p>
 
-        {inspected && (
-          <div className="mt-2 pt-2 border-t border-white/15 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-bold text-[#FDE68A] truncate">{inspected.title}</span>
-                {inspected.parked && (
-                  <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/10 text-white/75">
-                    Gate
-                  </span>
-                )}
-              </div>
-              <p className="font-mono text-[10px] text-white/80 mt-0.5">
-                {formatSpecSummary(inspected.spec)}
-              </p>
-              <p className="text-[9.5px] text-white/55">
-                Tail: {inspected.spec.tailType} ({inspected.spec.tailHeightM.toFixed(1)}m) · Wing: {inspected.spec.wingMount} ({inspected.spec.wingletStyle})
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-2 mt-2">
             <button
               type="button"
-              onClick={() => setInspected(null)}
-              className="p-0.5 rounded text-white/50 hover:text-white"
-              aria-label="Clear selected aircraft specs"
+              onClick={() => setInspectorType(inspected?.spec.typeCode ?? 'A359')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5E7EB] hover:bg-white text-[#111827] text-[10px] font-bold transition-colors"
             >
-              <X className="w-3.5 h-3.5" />
+              <Plane className="w-3 h-3" />
+              <span>Inspect 3D Model</span>
             </button>
           </div>
+
+          {inspected && (
+            <div className="mt-2 pt-2 border-t border-white/15 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-white truncate">{inspected.title}</span>
+                  {inspected.parked && (
+                    <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/15 text-white/85">
+                      Gate
+                    </span>
+                  )}
+                </div>
+                <p className="font-mono text-[10px] text-[#D1D5DB] mt-0.5">
+                  {formatSpecSummary(inspected.spec)}
+                </p>
+                <p className="text-[9.5px] text-[#9CA3AF]">
+                  Tail: {inspected.spec.tailType} ({inspected.spec.tailHeightM.toFixed(1)}m) · Wing: {inspected.spec.wingMount} ({inspected.spec.wingletStyle})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspected(null)}
+                className="p-0.5 rounded text-white/50 hover:text-white"
+                aria-label="Clear selected aircraft specs"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {inspectorType && (
+          <AircraftModelInspector
+            initialTypeCode={inspectorType}
+            onClose={() => setInspectorType(null)}
+          />
         )}
-      </div>
 
       {/* Collapsible Bottom Center Camera Dock */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1.5 max-w-[94vw]">
         <button
           type="button"
           onClick={() => setDockOpen((v) => !v)}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#07132A]/92 border border-white/15 text-[10.5px] font-semibold text-white/85 hover:text-white hover:border-[#38BDF8]/50 transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#23272E]/92 border border-white/15 text-[10.5px] font-semibold text-white/90 hover:text-white transition-colors"
         >
           {dockOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           <span>{dockOpen ? 'Hide Camera Views' : 'Camera Views'}</span>
         </button>
 
         {dockOpen && (
-          <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#07132A]/92 border border-white/15 shadow-lg overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#23272E]/92 border border-white/15 shadow-lg overflow-x-auto max-w-full">
             {CAMERA_PRESETS.map((preset) => {
               const active = activePreset === preset.id;
               const Icon =
@@ -1079,8 +1140,8 @@ export function Airport3DScene({
                   onClick={() => handlePresetClick(preset)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#1F5BFF] text-white'
-                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                      ? 'bg-[#E5E7EB] text-[#111827]'
+                      : 'text-[#D1D5DB] hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1093,7 +1154,7 @@ export function Airport3DScene({
       </div>
 
       {webglError && (
-        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80 bg-[#07132A]">
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/80 bg-[#2E333B]">
           {webglError}
         </div>
       )}

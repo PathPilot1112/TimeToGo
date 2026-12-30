@@ -118,6 +118,67 @@ function buildSweptWing(
   return geo;
 }
 
+/**
+ * Curved Airbus A350/A330neo/A320neo blended scimitar sharklet rising smoothly from wingtip
+ */
+function buildBlendedSharklet(
+  height: number,
+  tipChord: number,
+  thickness: number,
+  material: THREE.Material,
+  cantRad = 0.24
+): THREE.Group {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(height * 0.22, tipChord * 0.25, height * 0.82, tipChord * 1.15);
+  shape.lineTo(height * 1.0, tipChord * 1.32);
+  shape.lineTo(height * 0.92, tipChord * 0.65);
+  shape.quadraticCurveTo(height * 0.38, tipChord * 0.12, 0, tipChord * 0.88);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.01, thickness * 0.65),
+    bevelEnabled: true,
+    bevelSegments: 1,
+    bevelSize: 0.003,
+    bevelThickness: 0.003,
+  });
+  // Rotate so shape X maps to +Y upward with outward cant, and shape Y sweeps aft (+Z)
+  geo.rotateY(-Math.PI / 2);
+  geo.rotateZ(-Math.PI / 2 + cantRad);
+  const mesh = new THREE.Mesh(geo, material);
+  g.add(mesh);
+  return g;
+}
+
+/**
+ * Swept Boeing 787 / 777-300ER / 747-8 raked wingtip extension
+ */
+function buildRakedTip(
+  extSpan: number,
+  rootChord: number,
+  sweepZ: number,
+  thickness: number,
+  material: THREE.Material
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.quadraticCurveTo(extSpan * 0.55, sweepZ * 0.45, extSpan, sweepZ * 1.38);
+  shape.lineTo(extSpan, sweepZ * 1.38 + rootChord * 0.18);
+  shape.quadraticCurveTo(extSpan * 0.5, sweepZ * 0.72 + rootChord * 0.55, 0, rootChord);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.009, thickness * 0.68),
+    bevelEnabled: true,
+    bevelSegments: 1,
+    bevelSize: 0.002,
+    bevelThickness: 0.003,
+  });
+  geo.rotateX(Math.PI / 2);
+  return new THREE.Mesh(geo, material);
+}
+
 function buildTurbofan(
   radius: number,
   length: number,
@@ -129,7 +190,7 @@ function buildTurbofan(
 ): THREE.Group {
   const eng = new THREE.Group();
   // Outer cowling with slight taper
-  const cowlGeo = new THREE.CylinderGeometry(radius * 0.96, radius * 1.0, length, 18, 1, true);
+  const cowlGeo = new THREE.CylinderGeometry(radius * 0.94, radius * 1.0, length, 24, 1, true);
   cowlGeo.rotateX(Math.PI / 2);
   const cowl = new THREE.Mesh(cowlGeo, nacelleMat);
   cowl.castShadow = options.castShadow;
@@ -137,15 +198,24 @@ function buildTurbofan(
 
   // Polished metallic intake lip ring
   const lip = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.93, radius * 0.1, 10, 20),
+    new THREE.TorusGeometry(radius * 0.93, radius * 0.1, 12, 24),
     lipMat
   );
   lip.position.z = -length * 0.48;
   eng.add(lip);
 
+  // Inner acoustic barrel wall
+  const inner = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.87, radius * 0.89, length * 0.35, 20, 1, true),
+    darkMat
+  );
+  inner.rotation.x = Math.PI / 2;
+  inner.position.z = -length * 0.34;
+  eng.add(inner);
+
   // Dark fan blade disc recessed slightly inside intake
   const fan = new THREE.Mesh(
-    new THREE.CircleGeometry(radius * 0.87, 18),
+    new THREE.CircleGeometry(radius * 0.87, 22),
     new THREE.MeshStandardMaterial({
       map: getFanFaceTexture(),
       roughness: 0.4,
@@ -159,7 +229,7 @@ function buildTurbofan(
 
   // Rear exhaust core cone
   const core = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.44, radius * 0.62, length * 0.42, 14),
+    new THREE.CylinderGeometry(radius * 0.44, radius * 0.62, length * 0.46, 18),
     darkMat
   );
   core.rotation.x = Math.PI / 2;
@@ -167,39 +237,42 @@ function buildTurbofan(
   eng.add(core);
 
   const plug = new THREE.Mesh(
-    new THREE.ConeGeometry(radius * 0.44, length * 0.35, 12),
+    new THREE.ConeGeometry(radius * 0.44, length * 0.42, 16),
     darkMat
   );
   plug.rotation.x = Math.PI / 2;
-  plug.position.z = length * 0.74;
+  plug.position.z = length * 0.78;
   eng.add(plug);
 
-  // Subtle serrated chevron ring on 787 / 747-8 / 737 MAX engines
+  // Authentic serrated chevron teeth ring on 787 / 747-8 / 777X / 737 MAX engines
   if (options.chevrons) {
-    const chev = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.86, radius * 0.94, length * 0.14, 12, 1, true),
-      nacelleMat
-    );
-    chev.rotation.x = Math.PI / 2;
-    chev.position.z = length * 0.5;
-    eng.add(chev);
+    const toothCount = 12;
+    const toothGeo = new THREE.ConeGeometry(radius * 0.22, length * 0.19, 3);
+    toothGeo.rotateX(Math.PI / 2);
+    for (let i = 0; i < toothCount; i++) {
+      const a = (i / toothCount) * Math.PI * 2;
+      const tooth = new THREE.Mesh(toothGeo, nacelleMat);
+      tooth.position.set(Math.cos(a) * radius * 0.91, Math.sin(a) * radius * 0.91, length * 0.56);
+      tooth.rotation.z = a;
+      eng.add(tooth);
+    }
   }
 
   // Pylon connecting to wing or rear fuselage
   if (options.includePylon) {
     if (options.rearMount) {
       const pylon = new THREE.Mesh(
-        new THREE.BoxGeometry(radius * 1.1, radius * 0.36, length * 0.58),
+        new THREE.BoxGeometry(radius * 1.1, radius * 0.34, length * 0.6),
         bodyMat
       );
       pylon.position.set(0, 0, length * 0.05);
       eng.add(pylon);
     } else {
       const pylon = new THREE.Mesh(
-        new THREE.BoxGeometry(radius * 0.28, radius * 0.95, length * 0.66),
+        new THREE.BoxGeometry(radius * 0.28, radius * 1.05, length * 0.72),
         bodyMat
       );
-      pylon.position.set(0, radius * 1.05, length * 0.06);
+      pylon.position.set(0, radius * 1.02, length * 0.08);
       eng.add(pylon);
     }
   }
@@ -505,21 +578,35 @@ export function createDetailedAircraft(
     group.add(upper);
   }
 
-  // Cockpit windshield (with optional A350/A320neo black raccoon mask!)
-  const cockpitZ = spec.upperDeck === 'b747-hump' ? -length * 0.34 : -length * 0.39;
-  const cockpitY = spec.upperDeck === 'b747-hump' ? bodyY + rad * vScale * 0.92 : bodyY + rad * vScale * (spec.upperDeck === 'a380-full' ? 0.62 : 0.45);
+  // Cockpit windshield (with wrap-around curved A350 / A330neo / A320neo black bandit mask!)
+  const cockpitZ = spec.upperDeck === 'b747-hump' ? -length * 0.34 : -length * 0.395;
+  const cockpitY = spec.upperDeck === 'b747-hump' ? bodyY + rad * vScale * 0.92 : bodyY + rad * vScale * (spec.upperDeck === 'a380-full' ? 0.62 : 0.44);
   if (spec.cockpitMask) {
-    const mask = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.72, 14, 10), darkMetalMat);
-    mask.scale.set(0.96, 0.36, 0.8);
-    mask.position.set(0, cockpitY, cockpitZ);
-    group.add(mask);
+    // Wrap-around curved visor mask hugging the tapered nose contour
+    const visorGeo = new THREE.CylinderGeometry(rad * 0.72, rad * 0.85, rad * 0.46, 18, 1, false, Math.PI * 0.62, Math.PI * 0.76);
+    visorGeo.rotateX(Math.PI * 0.14);
+    const visor = new THREE.Mesh(visorGeo, new THREE.MeshPhysicalMaterial({ color: '#090D16', roughness: 0.18, metalness: 0.35, clearcoat: 0.9 }));
+    visor.scale.set(0.97, 0.78, 0.84);
+    visor.position.set(0, cockpitY - rad * 0.02, cockpitZ + rad * 0.18);
+    group.add(visor);
   }
-  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(rad * (isFighter ? 0.78 : 0.66), 14, 10), glassMat);
-  cockpit.scale.set(isFighter ? 0.68 : 0.92, isFighter ? 0.65 : 0.32, isFighter ? 2.1 : 0.74);
-  cockpit.position.set(0, isFighter ? bodyY + rad * 0.78 : cockpitY + rad * 0.02, isFighter ? -length * 0.19 : cockpitZ - rad * 0.06);
+  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(rad * (isFighter ? 0.78 : 0.62), 16, 12), glassMat);
+  cockpit.scale.set(isFighter ? 0.68 : 0.9, isFighter ? 0.65 : 0.28, isFighter ? 2.1 : 0.68);
+  cockpit.position.set(0, isFighter ? bodyY + rad * 0.78 : cockpitY + rad * 0.02, isFighter ? -length * 0.19 : cockpitZ - rad * 0.08);
   group.add(cockpit);
 
-  // === 2. WINGS (TRUE SPAN, SWEEP, MOUNT HEIGHT, FLAP FAIRINGS, WINGLETS) ===
+  // Subtle dorsal SATCOM / VHF antennas on airliners for close-up realism
+  if (!isFighter && !isPiston && !isTurboprop) {
+    const ant = new THREE.Mesh(new THREE.BoxGeometry(0.014, fuseH * 0.12, length * 0.03), bodyMat);
+    ant.position.set(0, bodyY + rad * vScale * (spec.upperDeck !== 'none' ? 1.48 : 1.02), -length * 0.16);
+    group.add(ant);
+    const sat = new THREE.Mesh(new THREE.SphereGeometry(fuseW * 0.14, 10, 8), bodyMat);
+    sat.scale.set(0.75, 0.42, 1.9);
+    sat.position.set(0, bodyY + rad * vScale * (spec.upperDeck !== 'none' ? 1.45 : 0.98), length * 0.12);
+    group.add(sat);
+  }
+
+  // === 2. WINGS (TRUE SPAN, SWEEP, MOUNT HEIGHT, FLAP FAIRINGS, CURVED WINGLETS) ===
   const wingYOffset =
     spec.wingMount === 'high'
       ? bodyY + rad * vScale * 0.62
@@ -527,10 +614,11 @@ export function createDetailedAircraft(
         ? bodyY
         : bodyY - rad * vScale * 0.38;
   const rootChord = length * (isFighter ? 0.42 : isPiston ? 0.17 : isHeavy ? 0.21 : 0.22);
-  const tipChord = rootChord * (isFighter ? 0.22 : isPiston || isTurboprop ? 0.56 : spec.wingletStyle === 'raked' ? 0.16 : 0.26);
+  const tipChord = rootChord * (isFighter ? 0.22 : isPiston || isTurboprop ? 0.56 : spec.wingletStyle === 'raked' ? 0.18 : 0.25);
   const sweepZ = Math.tan(THREE.MathUtils.degToRad(spec.wingSweepDeg)) * spanHalf;
   const wingThickness = Math.max(0.015, rootChord * (isFighter ? 0.04 : 0.065));
-  const dihedral = spec.wingMount === 'high' ? (isTurboprop ? -0.02 : -0.045) : 0.065;
+  const isFlexibleComposite = ['A359', 'A35K', 'B788', 'B789', 'B78X', 'B779'].includes(spec.typeCode);
+  const dihedral = spec.wingMount === 'high' ? (isTurboprop ? -0.02 : -0.045) : isFlexibleComposite ? 0.095 : 0.065;
   const wingRootZ = isFighter ? -length * 0.05 : -length * 0.1;
 
   for (const side of [-1, 1]) {
@@ -570,25 +658,32 @@ export function createDetailedAircraft(
       }
     }
 
-    // Accurate winglet / sharklet / split-scimitar / raked tip
+    // Accurate sculpted winglet / curved Airbus blended sharklet / raked tip / split-scimitar
     const tipX = side * spanHalf;
     const tipY = wingYOffset + Math.sin(dihedral) * spanHalf;
-    const tipZ = wingRootZ + sweepZ + tipChord * 0.5;
+    const tipZ = wingRootZ + sweepZ;
     if (spec.wingletStyle === 'sharklet' || spec.wingletStyle === 'cant') {
-      const wH = spanHalf * 0.13;
-      const wl = new THREE.Mesh(new THREE.BoxGeometry(0.016, wH, tipChord * 1.15), tailMat);
-      wl.position.set(tipX, tipY + wH * 0.46, tipZ);
-      wl.rotation.z = side * (spec.wingletStyle === 'cant' ? -0.34 : -0.2);
+      const wH = spanHalf * (spec.wingletStyle === 'cant' ? 0.17 : 0.14);
+      const wl = buildBlendedSharklet(wH, tipChord, wingThickness, tailMat, spec.wingletStyle === 'cant' ? 0.32 : 0.18);
+      wl.scale.x = side;
+      wl.position.set(tipX, tipY, tipZ);
       group.add(wl);
+    } else if (spec.wingletStyle === 'raked') {
+      const extSpan = spanHalf * 0.16;
+      const raked = buildRakedTip(extSpan, tipChord, sweepZ * 0.24, wingThickness, bodyMat);
+      raked.scale.x = side;
+      raked.position.set(tipX, tipY, tipZ);
+      raked.rotation.z = side * (dihedral + 0.12);
+      group.add(raked);
     } else if (spec.wingletStyle === 'split') {
-      const wH = spanHalf * 0.11;
-      const upperWl = new THREE.Mesh(new THREE.BoxGeometry(0.015, wH, tipChord * 1.0), tailMat);
-      upperWl.position.set(tipX, tipY + wH * 0.48, tipZ);
-      upperWl.rotation.z = side * -0.26;
+      const wH = spanHalf * 0.13;
+      const upperWl = buildBlendedSharklet(wH, tipChord * 0.95, wingThickness, tailMat, 0.26);
+      upperWl.scale.x = side;
+      upperWl.position.set(tipX, tipY, tipZ);
       group.add(upperWl);
-      const lowerWl = new THREE.Mesh(new THREE.BoxGeometry(0.014, wH * 0.55, tipChord * 0.72), tailMat);
-      lowerWl.position.set(tipX, tipY - wH * 0.24, tipZ + tipChord * 0.1);
-      lowerWl.rotation.z = side * 0.32;
+      const lowerWl = new THREE.Mesh(new THREE.BoxGeometry(0.014, wH * 0.56, tipChord * 0.72), tailMat);
+      lowerWl.position.set(tipX + side * wH * 0.14, tipY - wH * 0.22, tipZ + tipChord * 0.55);
+      lowerWl.rotation.z = side * 0.38;
       group.add(lowerWl);
     }
 
@@ -742,7 +837,8 @@ export function createDetailedAircraft(
   if (showGear) {
     const wheelR = Math.max(0.022, isHeavy ? 0.055 : 0.036);
     group.add(buildLandingGearBogie(0, -length * 0.33, gearH, wheelR * 0.85, 2, darkMetalMat, tireMat));
-    const mainWheels: 2 | 4 | 6 = spec.upperDeck === 'a380-full' || spec.typeCode.startsWith('B77') ? 6 : isHeavy ? 4 : 2;
+    const mainWheels: 2 | 4 | 6 =
+      spec.upperDeck === 'a380-full' || spec.typeCode.startsWith('B77') || spec.typeCode === 'A35K' ? 6 : isHeavy ? 4 : 2;
     for (const side of [-1, 1]) {
       group.add(
         buildLandingGearBogie(

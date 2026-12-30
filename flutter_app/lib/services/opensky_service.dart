@@ -367,24 +367,30 @@ class OpenSkyService {
     required bool arrivals,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final end = now - 3600 * 6; // Overnight batch window
-    final begin = end - 86400;
     final ep = arrivals ? 'arrival' : 'departure';
-    final uri = Uri.parse('$_apiBase/flights/$ep').replace(queryParameters: {
-      'airport': airportIcao.toUpperCase(),
-      'begin': '$begin',
-      'end': '$end',
-    });
-    final resp = await _authedGet(uri);
-    if (resp.statusCode != 200) return const [];
-    final list = jsonDecode(resp.body) as List<dynamic>;
-    final flights = list
-        .whereType<Map<String, dynamic>>()
-        .map(OpenSkyFlight.fromJson)
-        .toList();
-    flights.sort((a, b) => arrivals
-        ? b.lastSeen.compareTo(a.lastSeen)
-        : b.firstSeen.compareTo(a.firstSeen));
-    return flights.take(30).toList();
+
+    Future<List<OpenSkyFlight>> queryWindow(int begin, int end) async {
+      final uri = Uri.parse('$_apiBase/flights/$ep').replace(queryParameters: {
+        'airport': airportIcao.toUpperCase(),
+        'begin': '$begin',
+        'end': '$end',
+      });
+      final resp = await _authedGet(uri);
+      if (resp.statusCode != 200) return const [];
+      final list = jsonDecode(resp.body) as List<dynamic>;
+      final flights = list
+          .whereType<Map<String, dynamic>>()
+          .map(OpenSkyFlight.fromJson)
+          .toList();
+      flights.sort((a, b) => arrivals
+          ? b.lastSeen.compareTo(a.lastSeen)
+          : b.firstSeen.compareTo(a.firstSeen));
+      return flights.take(30).toList();
+    }
+
+    // Try recent 12h window first for live schedules, then fall back to the overnight batch window
+    final recent = await queryWindow(now - 3600 * 12, now);
+    if (recent.isNotEmpty) return recent;
+    return queryWindow(now - 3600 * 30, now - 3600 * 6);
   }
 }

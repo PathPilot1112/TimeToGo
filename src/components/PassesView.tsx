@@ -17,6 +17,10 @@ import { fetchWeather } from '../lib/openskyApi';
 import { formatDuration, weatherCodeLabel } from '../lib/geo';
 import { parseBcbp } from '../lib/bcbpParser';
 import { BarcodeMatrix } from './BarcodeMatrix';
+import boardingPosterImg from '../assets/images/boarding_pass_poster_1798612431792.jpg';
+import widgetEditorialImg from '../assets/images/widget_alert_editorial_1798612429353.jpg';
+import spotterA380Img from '../assets/images/aircraft_a380_spotter_1798545027216.jpg';
+import spotter787Img from '../assets/images/aircraft_dreamliner_1798545026605.jpg';
 
 interface PassesViewProps {
   passes: BoardingPass[];
@@ -372,109 +376,114 @@ export function PassesView({ passes, onAddPass, onDeletePass, onTrackCallsign }:
 
         {/* Active Digital Boarding Pass Hero Poster Card */}
         {activePass ? (
-          <article className="lg:col-span-7 relative bg-[#1B4B98] text-white rounded-[32px] p-6 md:p-8 flex flex-col justify-between gap-6 shadow-xl overflow-hidden border border-white/20">
-            {/* Atmospheric Sky Background Pattern */}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#3A83E6] via-[#1B4B98] to-[#0A2656] opacity-90 pointer-events-none" />
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.25)_0%,_transparent_70%)] pointer-events-none" />
+          <article className="lg:col-span-7 relative bg-[#0B1F4D] text-white rounded-[32px] p-5 md:p-6 grid grid-cols-1 md:grid-cols-12 gap-5 shadow-xl overflow-hidden border border-white/15 items-stretch">
+            <div className="absolute inset-0 bg-gradient-to-br from-[#1B4B98] via-[#0F2E68] to-[#0A1F4A] pointer-events-none" />
 
-            {/* Top Bar / Header */}
-            <div className="relative z-10 flex items-center justify-between gap-4">
+            {/* Left 3:4 Boarding Pass Poster Visual */}
+            <div className="relative z-10 md:col-span-5 rounded-2xl overflow-hidden border border-white/20 shadow-lg bg-[#091A3C] flex items-center justify-center">
+              <img
+                src={boardingPosterImg}
+                alt="Fly With Confidence — TimeToGo Boarding Pass Poster"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover aspect-[3/4]"
+              />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#081736]/95 via-[#081736]/55 to-transparent p-3 text-center">
+                <p className="font-mono text-[10px] tracking-widest text-[#93C5FD] uppercase">Scanned Pass Poster</p>
+              </div>
+            </div>
+
+            {/* Right Live Parsed Pass Details */}
+            <div className="relative z-10 md:col-span-7 flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center border border-white/25">
+                    <PlaneLanding className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <span className="font-display text-xs font-bold tracking-widest text-white">TimeToGo</span>
+                    <p className="text-[10px] text-white/70">Verified Boarding Pass</p>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] font-bold px-3 py-1 rounded-full bg-black/30 border border-white/15">
+                  {activePass.flightNumber} · Gate {activePass.gate}
+                </span>
+              </div>
+
+              <div className="bg-black/20 backdrop-blur-sm rounded-2xl p-4 border border-white/10">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-display text-3xl font-black tracking-tight">{activePass.originIata}</p>
+                    <p className="text-[11px] text-white/75">{activePass.originCity}</p>
+                  </div>
+                  <div className="flex flex-col items-center px-2">
+                    <span className="text-[10px] font-mono text-[#93C5FD]">{activePass.airline}</span>
+                    <span className="text-lg font-bold text-[#93C5FD]">→</span>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-display text-3xl font-black tracking-tight">{activePass.destIata}</p>
+                    <p className="text-[11px] text-white/75">{activePass.destCity}</p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-white/75 mt-2 pt-2 border-t border-white/10 font-mono">
+                  PNR: {activePass.pnr} · PAX: {activePass.passengerLastName}
+                </p>
+              </div>
+
+              {/* Dashed Tear Line */}
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center border border-white/25">
-                  <PlaneLanding className="w-4 h-4 text-white" />
+                <div className="w-3.5 h-3.5 rounded-full bg-[#0A1F4A] border border-white/15 shrink-0" />
+                <div className="flex-1 border-b border-dashed border-white/30" />
+                <span className="text-[9.5px] font-mono tracking-widest text-white/75 uppercase">BOARDING &gt; DETAILS</span>
+                <div className="flex-1 border-b border-dashed border-white/30" />
+                <div className="w-3.5 h-3.5 rounded-full bg-[#0A1F4A] border border-white/15 shrink-0" />
+              </div>
+
+              {/* Three Columns: Date, Seat, Cabin */}
+              <div className="grid grid-cols-3 gap-2 items-center bg-black/20 rounded-2xl p-3 border border-white/10 text-center">
+                <div>
+                  <span className="text-[9.5px] font-semibold text-white/60 tracking-wider uppercase">Date</span>
+                  <p className="font-display text-sm font-bold text-white mt-0.5">
+                    {new Date(activePass.departureIso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
+                  </p>
+                </div>
+                <div className="border-x border-white/15 px-1">
+                  <span className="text-[9.5px] font-semibold text-white/60 tracking-wider uppercase">Seat</span>
+                  <p className="font-display text-sm font-bold text-white mt-0.5 font-mono">
+                    {activePass.seat}
+                  </p>
                 </div>
                 <div>
-                  <span className="font-display text-xs font-bold tracking-widest text-white/90">AirNook</span>
-                  <p className="text-[10px] text-white/70">Verified Boarding Pass</p>
+                  <span className="text-[9.5px] font-semibold text-white/60 tracking-wider uppercase">Cabin</span>
+                  <p className="font-display text-xs font-bold text-white mt-0.5 uppercase truncate">
+                    {activePass.cabin}
+                  </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 bg-black/20 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15">
-                <span className="font-mono text-xs font-bold tracking-wider text-white">
-                  FLIGHT: {activePass.flightNumber}
-                </span>
-                <span className="text-white/40">/</span>
-                <span className="font-mono text-xs font-bold tracking-wider text-white">
-                  GATE: {activePass.gate}
-                </span>
-              </div>
-            </div>
 
-            {/* Middle Window Section with Jet Art & Headline */}
-            <div className="relative z-10 bg-[#0F2E68]/80 backdrop-blur-md rounded-2xl p-5 border border-white/15 shadow-inner flex flex-col gap-4 overflow-hidden">
-              <div className="absolute -right-6 -bottom-6 w-36 h-36 bg-[#3A83E6]/30 rounded-full blur-2xl pointer-events-none" />
-              
-              <div className="flex flex-col gap-1">
-                <h2 className="font-display text-2xl md:text-3xl font-black tracking-tight text-white uppercase leading-none">
-                  FLY WITH<br />CONFIDENCE
-                </h2>
-                <p className="text-[11px] font-medium tracking-widest text-[#93C5FD] uppercase mt-1">
-                  Smart planning, smooth flying
-                </p>
-              </div>
+              {/* Barcode & Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="bg-white rounded-xl p-2 shadow-sm flex justify-center">
+                  <BarcodeMatrix value={`${activePass.pnr}-${activePass.callsign}-${activePass.seat}`} size={52} />
+                </div>
 
-              <div className="flex items-center justify-between text-xs text-white/80 pt-2 border-t border-white/10">
-                <span className="font-mono">{activePass.originIata} ({activePass.originCity})</span>
-                <span className="text-[#93C5FD] font-bold">→</span>
-                <span className="font-mono">{activePass.destIata} ({activePass.destCity})</span>
-              </div>
-            </div>
-
-            {/* Dashed Tear Line */}
-            <div className="relative z-10 flex items-center gap-3 my-1">
-              <div className="w-4 h-4 rounded-full bg-[#0A2656] -ml-8 shrink-0 shadow-inner" />
-              <div className="flex-1 border-b-2 border-dashed border-white/30" />
-              <div className="text-[10px] font-mono tracking-widest text-white/70 px-2 uppercase bg-white/10 rounded-full py-0.5">
-                WINTER &gt; TRAVEL
-              </div>
-              <div className="flex-1 border-b-2 border-dashed border-white/30" />
-              <div className="w-4 h-4 rounded-full bg-[#0A2656] -mr-8 shrink-0 shadow-inner" />
-            </div>
-
-            {/* Three Columns: Date, Seat, Cabin */}
-            <div className="relative z-10 grid grid-cols-3 gap-3 items-center bg-black/15 rounded-2xl p-4 border border-white/10 text-center">
-              <div>
-                <span className="text-[10px] font-semibold text-white/60 tracking-wider uppercase">Date</span>
-                <p className="font-display text-base font-bold text-white mt-0.5">
-                  {new Date(activePass.departureIso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}
-                </p>
-              </div>
-              <div className="border-x border-white/15 px-2">
-                <span className="text-[10px] font-semibold text-white/60 tracking-wider uppercase">Seat</span>
-                <p className="font-display text-base font-bold text-white mt-0.5 font-mono">
-                  {activePass.seat}
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] font-semibold text-white/60 tracking-wider uppercase">Cabin</span>
-                <p className="font-display text-sm font-bold text-white mt-0.5 uppercase truncate">
-                  {activePass.cabin}
-                </p>
-              </div>
-            </div>
-
-            {/* Barcode & Actions */}
-            <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
-              <div className="bg-white rounded-xl p-2 shadow-sm w-full sm:w-auto flex justify-center">
-                <BarcodeMatrix value={`${activePass.pnr}-${activePass.callsign}-${activePass.seat}`} size={56} />
-              </div>
-
-              <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-                <button
-                  type="button"
-                  onClick={() => onTrackCallsign(activePass.callsign)}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-white/90 text-[#1B4B98] text-xs font-bold transition-colors shadow-sm whitespace-nowrap"
-                >
-                  <Radar className="w-4 h-4 text-[#1B4B98]" />
-                  <span>Track on Radar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeletePass(activePass.id)}
-                  aria-label="Remove boarding pass"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => onTrackCallsign(activePass.callsign)}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-white hover:bg-white/90 text-[#0B1F4D] text-xs font-bold transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <Radar className="w-4 h-4 text-[#0B1F4D]" />
+                    <span>Track on Radar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeletePass(activePass.id)}
+                    aria-label="Remove boarding pass"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </article>
@@ -688,95 +697,98 @@ export function PassesView({ passes, onAddPass, onDeletePass, onTrackCallsign }:
         </section>
       )}
 
-      {/* Playful Editorial Detailed Flight Card Showcase */}
-      {activePass && (
-        <section className="flex flex-col gap-3 mt-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-[#101828]">Editorial Flight Details</h2>
-            <span className="text-xs text-[#5B6475]">Warm Yellow Presentation</span>
+      {/* Android Home & Lock Screen Live Takeoff/Landing Alert Widget Showcase */}
+      <section className="flex flex-col gap-3 mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[#101828]">Android Home &amp; Lock Screen Flight Widget</h2>
+            <p className="text-xs text-[#5B6475]">
+              Instant alerts with aircraft photos whenever planes take off or land near your location.
+            </p>
           </div>
-          <div className="bg-[#FDE047] border border-[#CA8A04]/30 rounded-[32px] p-6 md:p-10 text-[#0F172A] flex flex-col gap-6 shadow-xl relative overflow-hidden">
-            {/* Huge tilted navy typography behind and beside */}
-            <div className="absolute -right-12 -bottom-8 font-display text-7xl md:text-8xl font-black text-[#0B1F4D]/10 tracking-tighter select-none pointer-events-none uppercase whitespace-nowrap rotate-[-6deg]">
-              FLIGHT TRACKER APP
-            </div>
-            <div className="absolute -left-12 -top-6 font-display text-6xl md:text-7xl font-black text-[#0B1F4D]/10 tracking-tighter select-none pointer-events-none uppercase whitespace-nowrap rotate-[4deg]">
-              LIVE RADAR
+          <span className="px-3 py-1 rounded-full bg-[#F6C945]/25 border border-[#CA8A04]/40 text-[#713F12] text-xs font-mono font-bold">
+            Nearby Takeoff &amp; Landing
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* 4:3 Editorial Presentation Graphic */}
+          <div className="lg:col-span-7 rounded-[28px] overflow-hidden border border-[#CA8A04]/30 shadow-lg bg-[#F6C945]">
+            <img
+              src={widgetEditorialImg}
+              alt="TimeToGo Android Live Flight Widget for nearby takeoffs and landings"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover aspect-[4/3]"
+            />
+          </div>
+
+          {/* Interactive Home / Lock Screen Widget Mockup */}
+          <div className="lg:col-span-5 bg-[#0F172A] rounded-[28px] p-5 text-white flex flex-col justify-between gap-4 border border-white/10 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-mono text-[10px] tracking-widest text-[#F6C945] uppercase">Android Widget Preview</p>
+                <h3 className="font-display text-base font-bold mt-0.5">Nearby Takeoff &amp; Landing</h3>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-mono text-[10px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                LIVE
+              </span>
             </div>
 
-            {/* Top credit text in corners */}
-            <div className="relative z-10 flex items-center justify-between text-[11px] font-mono tracking-widest text-[#0B1F4D]/70 uppercase">
-              <span>[ Editorial Concept ]</span>
-              <span>TimeToGo Radar</span>
-            </div>
-
-            {/* Centre Ticket Card Container */}
-            <div className="relative z-10 max-w-lg mx-auto w-full bg-white rounded-[28px] p-6 shadow-2xl border border-[#CA8A04]/20 flex flex-col gap-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-[#0B1F4D] text-white flex items-center justify-center font-display font-bold text-sm">
-                    ✈
-                  </div>
+            <div className="flex flex-col gap-3">
+              <div className="rounded-2xl overflow-hidden bg-white text-[#0F172A] shadow-md">
+                <div className="relative h-24 overflow-hidden">
+                  <img
+                    src={spotterA380Img}
+                    alt="Nearby Airbus A380 departure"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white font-mono text-[10px] font-bold">
+                    ↗ DEP · 1.2 km · RWY 27R
+                  </span>
+                </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between">
                   <div>
-                    <span className="font-display text-xl font-black text-[#0B1F4D] tracking-tight">{activePass.originIata} → {activePass.destIata}</span>
-                    <p className="text-xs text-slate-500 font-medium">{activePass.airline} · {activePass.flightNumber}</p>
+                    <p className="font-mono text-xs font-bold">A388 · Emirates</p>
+                    <p className="text-[10.5px] text-slate-500">Climbing · 1,450 ft · 172 kts</p>
                   </div>
+                  <span className="font-mono text-[10px] font-bold text-[#0F172A] bg-slate-100 px-2 py-1 rounded-lg">
+                    +2,100 fpm
+                  </span>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-[#E8EEF8] text-[#1F5BFF] font-mono text-xs font-bold">
-                  Live Track
-                </span>
               </div>
 
-              {/* Horizontal Date Picker */}
-              <div className="grid grid-cols-5 gap-2 text-center">
-                {['Mon 18', 'Tue 19', 'Wed 20', 'Thu 21', 'Fri 22'].map((d, idx) => (
-                  <div
-                    key={d}
-                    className={`py-2 px-1 rounded-xl text-xs font-medium transition-colors ${
-                      idx === 2 ? 'bg-[#0B1F4D] text-white font-bold shadow-sm' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {d.split(' ')[0]}
-                    <div className="font-display font-bold text-sm mt-0.5">{d.split(' ')[1]}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Detailed White Ticket Card */}
-              <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className="text-2xl font-display font-black text-[#0B1F4D]">10:15 AM</span>
-                    <span className="text-xs text-slate-500 font-medium">{activePass.originCity}</span>
-                  </div>
-                  <div className="flex flex-col items-center px-4">
-                    <span className="text-[10px] font-mono text-slate-400">7h 45m</span>
-                    <div className="w-24 h-[2px] bg-slate-300 relative my-1.5 flex items-center justify-center">
-                      <span className="w-2 h-2 rounded-full bg-[#1F5BFF]" />
-                    </div>
-                    <span className="text-[10px] font-mono font-semibold text-emerald-600">Nonstop</span>
-                  </div>
-                  <div className="flex flex-col text-right">
-                    <span className="text-2xl font-display font-black text-[#0B1F4D]">6:00 PM</span>
-                    <span className="text-xs text-slate-500 font-medium">{activePass.destCity}</span>
-                  </div>
+              <div className="rounded-2xl overflow-hidden bg-white text-[#0F172A] shadow-md">
+                <div className="relative h-24 overflow-hidden">
+                  <img
+                    src={spotter787Img}
+                    alt="Nearby Boeing 787 arrival"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-orange-500 text-white font-mono text-[10px] font-bold">
+                    ↘ ARR · 2.4 km · RWY 09L
+                  </span>
                 </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-slate-200/60">
-                  <span className="text-xs font-semibold text-slate-600">Aircraft &amp; Altitude</span>
-                  <span className="font-mono text-xs font-bold text-[#0B1F4D]">{activePass.aircraftType} · 38,000 ft</span>
+                <div className="px-3.5 py-2.5 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono text-xs font-bold">B789 · Dreamliner</p>
+                    <p className="text-[10.5px] text-slate-500">Final Approach · 880 ft · 142 kts</p>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold text-[#0F172A] bg-slate-100 px-2 py-1 rounded-lg">
+                    ETA 2 min
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Bottom credit text */}
-            <div className="relative z-10 flex items-center justify-between text-[11px] font-mono tracking-widest text-[#0B1F4D]/70 uppercase pt-2">
-              <span>Playful Editorial Layout</span>
-              <span>[ 4:3 Warm Yellow ]</span>
-            </div>
+            <p className="text-[11px] text-white/65 leading-relaxed">
+              On Android, long-press your home or lock screen → Widgets → <strong className="text-white">TimeToGo Nearby Flights</strong> to pin live alerts.
+            </p>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* Barcode Camera Modal */}
       {scannerOpen && (

@@ -8,10 +8,8 @@ import 'data/special_liveries.dart';
 import 'models/models.dart';
 import 'screens/airports_3d_screen.dart';
 import 'screens/dex_screen.dart';
-import 'screens/offline_screen.dart';
 import 'screens/passes_screen.dart';
 import 'screens/radar_screen.dart';
-import 'screens/spotter_screen.dart';
 import 'screens/trains_screen.dart';
 import 'services/aircraft_lookup_service.dart';
 import 'services/global_airport_service.dart';
@@ -77,7 +75,6 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
   bool _locationGranted = false;
 
   List<BoardingPass> _passes = const [];
-  List<CachedOfflineFlight> _offlineItems = const [];
   Timer? _pollTimer;
   Timer? _boundsTimer;
   StreamSubscription<Position>? _posSub;
@@ -105,21 +102,19 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
 
   Future<void> _bootstrap() async {
     final loadedPasses = await _storage.loadPasses();
-    final loadedOffline = await _storage.loadOfflineFlights();
     final prefs = await SharedPreferences.getInstance();
     final types = prefs.getStringList('dex_types') ?? const [];
     final regs = prefs.getStringList('dex_regs') ?? const [];
     if (!mounted) return;
     setState(() {
       _passes = loadedPasses;
-      _offlineItems = loadedOffline;
       _spottedTypes.addAll(types);
       _spottedRegs.addAll(regs);
     });
     _globalAirports.ensureLoaded();
     _fetchStates();
     _pollTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      if (_tabIndex == 0 || _tabIndex == 2 || _tabIndex == 5) _fetchStates();
+      if (_tabIndex == 0 || _tabIndex == 2) _fetchStates();
     });
   }
 
@@ -454,106 +449,6 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
     _storage.savePasses(next);
   }
 
-  void _saveOfflineFlight(AircraftState state, List<TrackWaypoint> track) {
-    final item = CachedOfflineFlight(
-      id: state.icao24,
-      cachedAtMs: DateTime.now().millisecondsSinceEpoch,
-      state: state,
-      track: track,
-    );
-    final next = [
-      item,
-      ..._offlineItems.where((i) => i.state.icao24 != state.icao24),
-    ].take(12).toList();
-    setState(() => _offlineItems = next);
-    _storage.saveOfflineFlights(next);
-  }
-
-  void _deleteOfflineFlight(String id) {
-    final next = _offlineItems.where((i) => i.id != id).toList();
-    setState(() => _offlineItems = next);
-    _storage.saveOfflineFlights(next);
-  }
-
-  void _openMobileMoreSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: TimeToGoColors.pureWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: TimeToGoColors.outline,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  'More TimeToGo Tools',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: TimeToGoColors.deepNavy),
-                ),
-              ),
-              const SizedBox(height: 10),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const Icon(Icons.train, color: TimeToGoColors.royalBlue),
-                title: const Text('Airport Trains', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('Live express rail links & timetables'),
-                selected: _tabIndex == 3,
-                selectedTileColor: TimeToGoColors.containerBlue.withOpacity(0.5),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _tabIndex = 3);
-                },
-              ),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const Icon(Icons.visibility_outlined, color: TimeToGoColors.royalBlue),
-                title: const Text('Overhead Spotter', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('Nearest aircraft overhead & elevation angle'),
-                selected: _tabIndex == 5,
-                selectedTileColor: TimeToGoColors.containerBlue.withOpacity(0.5),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _tabIndex = 5);
-                },
-              ),
-              ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const Icon(Icons.cloud_off, color: TimeToGoColors.royalBlue),
-                title: Text(
-                  _offlineItems.isEmpty ? 'Offline Cache' : 'Offline Cache (${_offlineItems.length})',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('Saved flights & trajectories for airplane mode'),
-                selected: _tabIndex == 6,
-                selectedTileColor: TimeToGoColors.containerBlue.withOpacity(0.5),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _tabIndex = 6);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 720;
@@ -594,7 +489,6 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
         onLocateMe: _locateMe,
         onRefresh: _fetchStates,
         onOpenDex: () => setState(() => _tabIndex = 4),
-        onSaveOffline: _saveOfflineFlight,
         onMergeAircraft: (ac) => setState(() {
           _states = [ac, ..._states.where((s) => s.icao24 != ac.icao24)];
         }),
@@ -615,6 +509,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       ),
       Airports3DScreen(
         states: _states,
+        openSky: _openSky,
         weatherService: _weather,
         onRefresh: _fetchStates,
         onOpenRadar: (center, zoom) {
@@ -659,29 +554,6 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
           }
         },
       ),
-      SpotterScreen(
-        states: _states,
-        referencePoint: _userLocation ?? _center,
-        highlightedIcao: _selectedAircraft?.icao24,
-        metaByIcao: _metaByIcao,
-        onRefresh: _fetchStates,
-        onTrackOnRadar: (ac) {
-          setState(() {
-            _selectedAircraft = ac;
-            if (ac.latitude != null && ac.longitude != null) {
-              _center = LatLng(ac.latitude!, ac.longitude!);
-              _zoom = 9;
-            }
-            _tabIndex = 0;
-          });
-          _ensureMeta(ac.icao24, callsignHint: ac.callsign);
-        },
-      ),
-      OfflineScreen(
-        items: _offlineItems,
-        onDelete: _deleteOfflineFlight,
-        onOpenRadar: () => setState(() => _tabIndex = 0),
-      ),
     ];
 
     const railDestinations = [
@@ -690,21 +562,7 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       (Icons.view_in_ar_outlined, Icons.view_in_ar, '3D'),
       (Icons.train_outlined, Icons.train, 'Trains'),
       (Icons.menu_book_outlined, Icons.menu_book, 'Dex'),
-      (Icons.visibility_outlined, Icons.visibility, 'Spotter'),
-      (Icons.cloud_off_outlined, Icons.cloud_off, 'Offline'),
     ];
-
-    // Map 7 screens onto 5 compact mobile bottom bar slots (last slot opens More sheet)
-    int mobileBarIndex = 4;
-    if (_tabIndex == 0) {
-      mobileBarIndex = 0;
-    } else if (_tabIndex == 1) {
-      mobileBarIndex = 1;
-    } else if (_tabIndex == 2) {
-      mobileBarIndex = 2;
-    } else if (_tabIndex == 4) {
-      mobileBarIndex = 3;
-    }
 
     return Scaffold(
       body: SafeArea(
@@ -763,53 +621,35 @@ class _TimeToGoShellState extends State<TimeToGoShell> {
       bottomNavigationBar: isWide
           ? null
           : NavigationBar(
-              selectedIndex: mobileBarIndex,
-              onDestinationSelected: (i) {
-                switch (i) {
-                  case 0:
-                    setState(() => _tabIndex = 0);
-                    break;
-                  case 1:
-                    setState(() => _tabIndex = 1);
-                    break;
-                  case 2:
-                    setState(() => _tabIndex = 2);
-                    break;
-                  case 3:
-                    setState(() => _tabIndex = 4);
-                    break;
-                  case 4:
-                    _openMobileMoreSheet();
-                    break;
-                }
-              },
+              selectedIndex: _tabIndex.clamp(0, 4),
+              onDestinationSelected: (i) => setState(() => _tabIndex = i),
               backgroundColor: TimeToGoColors.pureWhite,
-              indicatorColor: TimeToGoColors.containerBlue,
+              indicatorColor: const Color(0xFFD1D5DB),
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.radar_outlined),
-                  selectedIcon: Icon(Icons.radar, color: TimeToGoColors.royalBlue),
+                  selectedIcon: Icon(Icons.radar, color: Color(0xFF1F2937)),
                   label: 'Radar',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.confirmation_number_outlined),
-                  selectedIcon: Icon(Icons.confirmation_number, color: TimeToGoColors.royalBlue),
+                  selectedIcon: Icon(Icons.confirmation_number, color: Color(0xFF1F2937)),
                   label: 'Passes',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.view_in_ar_outlined),
-                  selectedIcon: Icon(Icons.view_in_ar, color: TimeToGoColors.royalBlue),
+                  selectedIcon: Icon(Icons.view_in_ar, color: Color(0xFF1F2937)),
                   label: '3D',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book, color: TimeToGoColors.royalBlue),
-                  label: 'Dex',
+                  icon: Icon(Icons.train_outlined),
+                  selectedIcon: Icon(Icons.train, color: Color(0xFF1F2937)),
+                  label: 'Trains',
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.apps_outlined),
-                  selectedIcon: Icon(Icons.apps, color: TimeToGoColors.royalBlue),
-                  label: 'More',
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book, color: Color(0xFF1F2937)),
+                  label: 'Dex',
                 ),
               ],
             ),

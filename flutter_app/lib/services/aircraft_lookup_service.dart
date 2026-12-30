@@ -231,12 +231,19 @@ class AircraftLookupService {
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final routeStr = json['route'] as String?;
         if (routeStr != null && routeStr.contains('-')) {
-          final parts = routeStr.split('-');
-          if (parts.length == 2) {
+          final parts = routeStr
+              .split('-')
+              .map((p) => p.trim().toUpperCase())
+              .where((p) => p.isNotEmpty)
+              .toList();
+          if (parts.length >= 2) {
             final info = FlightRouteInfo(
               callsign: cs,
-              origin: RouteAirport(icao: parts[0].trim()),
-              destination: RouteAirport(icao: parts[1].trim()),
+              origin: RouteAirport(icao: parts.first),
+              destination: RouteAirport(icao: parts.last),
+              intermediateStops: parts.length > 2
+                  ? parts.sublist(1, parts.length - 1).map((code) => RouteAirport(icao: code)).toList()
+                  : const [],
             );
             _routeCache[cs] = info;
             return info;

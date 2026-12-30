@@ -51,7 +51,6 @@ class RadarScreen extends StatefulWidget {
   final VoidCallback onLocateMe;
   final VoidCallback onRefresh;
   final VoidCallback onOpenDex;
-  final void Function(AircraftState state, List<TrackWaypoint> track)? onSaveOffline;
   final ValueChanged<AircraftState> onMergeAircraft;
 
   const RadarScreen({
@@ -87,7 +86,6 @@ class RadarScreen extends StatefulWidget {
     required this.onLocateMe,
     required this.onRefresh,
     required this.onOpenDex,
-    this.onSaveOffline,
     required this.onMergeAircraft,
   });
 
@@ -702,8 +700,21 @@ class _RadarScreenState extends State<RadarScreen> {
                     ('ground', 'Parked / Taxi'),
                   ])
                     ChoiceChip(
-                      label: Text(entry.$2),
+                      label: Text(
+                        entry.$2,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: _filter == entry.$1 ? FontWeight.w700 : FontWeight.w600,
+                          color: _filter == entry.$1 ? Colors.white : const Color(0xFF1F2937),
+                        ),
+                      ),
                       selected: _filter == entry.$1,
+                      selectedColor: const Color(0xFF374151),
+                      backgroundColor: const Color(0xFFE5E7EB),
+                      checkmarkColor: Colors.white,
+                      side: BorderSide(
+                        color: _filter == entry.$1 ? const Color(0xFF1F2937) : const Color(0xFF9CA3AF),
+                      ),
                       onSelected: (_) {
                         setState(() => _filter = entry.$1);
                         Navigator.pop(ctx);
@@ -1743,6 +1754,30 @@ class _RadarScreenState extends State<RadarScreen> {
                                   ),
                                 ],
                               ),
+                              if (_routeInfo != null && _routeInfo!.intermediateStops.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    const Text('Via:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: TimeToGoColors.slateMuted)),
+                                    for (final stop in _routeInfo!.intermediateStops)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFE5E7EB),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(color: const Color(0xFF9CA3AF)),
+                                        ),
+                                        child: Text(
+                                          stop.iata ?? stop.icao ?? '—',
+                                          style: monoStyle(fontSize: 10, color: const Color(0xFF1F2937)),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
                               if (routeProgress != null) ...[
                                 const SizedBox(height: 10),
                                 ClipRRect(
@@ -1826,29 +1861,6 @@ class _RadarScreenState extends State<RadarScreen> {
                       label: const Text('Open in Dex'),
                     ),
                   ),
-                  if (widget.onSaveOffline != null) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: TimeToGoColors.deepNavy,
-                          side: const BorderSide(color: TimeToGoColors.outline),
-                          shape: const StadiumBorder(),
-                        ),
-                        onPressed: () {
-                          widget.onSaveOffline!(ac, List<TrackWaypoint>.from(_track));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Saved ${ac.displayName} for offline viewing'),
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.cloud_download_outlined, size: 16),
-                        label: const Text('Save Offline'),
-                      ),
-                    ),
-                  ],
                 ],
               ),
               const SizedBox(height: 14),

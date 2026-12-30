@@ -100,7 +100,7 @@ function placeGateAircraft(
     livery,
     showGear: true,
     castShadow: !isSoftwareGl,
-    unitScale: 1.05,
+    unitScale: 1.45,
   });
   plane.position.set(x, 0.03, z);
   plane.rotation.y = headingRad;

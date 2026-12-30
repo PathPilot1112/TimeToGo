@@ -422,6 +422,7 @@ class FlightRouteInfo {
   final AirlineInfo? airline;
   final RouteAirport? origin;
   final RouteAirport? destination;
+  final List<RouteAirport> intermediateStops;
 
   const FlightRouteInfo({
     required this.callsign,
@@ -429,6 +430,7 @@ class FlightRouteInfo {
     this.airline,
     this.origin,
     this.destination,
+    this.intermediateStops = const [],
   });
 }
 

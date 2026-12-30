@@ -23,6 +23,7 @@ import {
   type LokoTrainHit,
   type WikimediaPhoto,
 } from '../lib/openskyApi';
+import { layoutCode, resolveSeatMap } from '../lib/seatMaps';
 
 type DexMode = 'aircraft' | 'trains';
 
@@ -109,9 +110,12 @@ export function DexView({ spottedTypes, spottedRegs, onTrackType }: DexViewProps
   const [selectedTr, setSelectedTr] = useState<TrainDexEntry | null>(TRAIN_DEX[0]);
   const [showSeatingModal, setShowSeatingModal] = useState(false);
   const [showCabin3d, setShowCabin3d] = useState(false);
-  const [section, setSection] = useState(1);
+  const [deckIndex, setDeckIndex] = useState(0);
+  const [section, setSection] = useState(0);
+  const [seatZoom, setSeatZoom] = useState(1);
   const [selectedSeat, setSelectedSeat] = useState('14A');
   const [mood, setMood] = useState('Excited & Relaxed');
+  const [seatNotice, setSeatNotice] = useState<string | null>(null);
 
   // Inline Loko live train lookup for Train Dex
   const [lokoBusy, setLokoBusy] = useState(false);
@@ -556,196 +560,280 @@ export function DexView({ spottedTypes, spottedRegs, onTrackType }: DexViewProps
         ) : null}
       </aside>
 
-      {showSeatingModal && selectedAc && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-[#121212] border border-white/15 rounded-[36px] max-w-4xl w-full p-6 md:p-8 text-white flex flex-col gap-6 shadow-2xl relative overflow-hidden my-auto max-h-[92vh] overflow-y-auto">
-            {/* Close Button */}
-            <button
-              type="button"
-              onClick={() => setShowSeatingModal(false)}
-              className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors z-20"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {showSeatingModal && selectedAc && (() => {
+        const seatSpec = resolveSeatMap(selectedAc.icaoCodes[0] || selectedAc.name);
+        const safeDeckIdx = Math.min(deckIndex, seatSpec.decks.length - 1);
+        const activeDeck = seatSpec.decks[safeDeckIdx];
+        const safeSecIdx = Math.min(section, activeDeck.sections.length - 1);
+        const activeSec = activeDeck.sections[safeSecIdx];
+        const seatLetters = activeSec.blocks.flat();
+        const rows = Array.from(
+          { length: activeSec.endRow - activeSec.startRow + 1 },
+          (_, i) => activeSec.startRow + i,
+        );
+        const previewRows = rows.slice(0, 8);
+        const isBooked = (row: number, letter: string) => {
+          const ci = seatLetters.indexOf(letter);
+          return (row * 11 + ci * 7 + safeDeckIdx * 5 + safeSecIdx * 3) % 5 === 0;
+        };
+        const isWideCabin = seatLetters.length >= 9;
 
-            {/* Modal Header */}
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#1F5BFF] flex items-center justify-center text-white font-display font-bold text-lg">
-                ✈
-              </div>
-              <div>
-                <span className="text-xs font-semibold tracking-widest text-[#84CC16] uppercase">Cabin &amp; Seating Plan</span>
-                <h2 className="font-display text-2xl md:text-3xl font-black text-white">{selectedAc.name}</h2>
-              </div>
-            </div>
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-[#1F242B] border border-white/15 rounded-[28px] max-w-4xl w-full p-5 md:p-7 text-white flex flex-col gap-5 shadow-2xl relative my-auto max-h-[92vh] overflow-y-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSeatingModal(false);
+                  setSeatNotice(null);
+                }}
+                className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors z-20"
+              >
+                <X className="w-5 h-5" />
+              </button>
 
-            {/* Top Half (Dashboard with Side View & Seat Map) */}
-            <div className="bg-[#1A1A24] border border-white/10 rounded-3xl p-5 md:p-6 flex flex-col gap-5">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-white">Choose Seats</h3>
-                <div className="flex items-center gap-3 text-xs text-white/60">
-                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block" /> Selected / Booked</span>
-                  <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white/30 inline-block" /> Available</span>
+              <div className="flex items-center gap-3 pr-10">
+                <div className="w-11 h-11 rounded-2xl bg-[#374151] border border-white/20 flex items-center justify-center text-white font-display font-bold text-lg">
+                  <Plane className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-semibold tracking-widest text-[#D1D5DB] uppercase">
+                    {selectedAc.icaoCodes[0]} · {seatSpec.family} · ~{seatSpec.approxSeats} seats
+                  </span>
+                  <h2 className="font-display text-xl md:text-2xl font-black text-white">{selectedAc.name}</h2>
                 </div>
               </div>
 
-              {/* Section Tabs */}
-              <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl self-start">
-                {[1, 2, 3].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setSection(s)}
-                    className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-                      section === s ? 'bg-[#84CC16] text-black shadow-md' : 'text-white/70 hover:text-white'
-                    }`}
-                  >
-                    Section {s} {s === 1 ? '(Business)' : s === 2 ? '(Premium Economy)' : '(Economy)'}
-                  </button>
-                ))}
-              </div>
-
-              {/* Seat Map Grid & 3D Feature Card */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                <button
-                  type="button"
-                  onClick={() => setShowCabin3d((v) => !v)}
-                  className="lg:col-span-4 bg-black border border-white/10 rounded-2xl p-5 flex flex-col justify-between gap-4 shadow-inner relative overflow-hidden group text-left hover:border-[#84CC16]/50 transition-colors"
-                >
-                  <div className="absolute right-2 top-2 w-16 h-16 bg-[#84CC16]/10 rounded-full blur-xl pointer-events-none" />
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#84CC16] text-black flex items-center justify-center font-bold shadow-md">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-[#84CC16]/15 text-[#84CC16]">
-                      {showCabin3d ? 'Hide 3D' : 'Show 3D'}
-                    </span>
+              <div className="bg-[#2A3038] border border-white/10 rounded-2xl p-4 md:p-5 flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-base font-bold text-white">
+                    {activeDeck.name} · {activeSec.name} ({layoutCode(activeSec)})
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#D1D5DB]">
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#4B5563] inline-block" /> Occupied</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#9CA3AF] inline-block" /> Open</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white inline-block" /> Selected</span>
+                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" /> Exit Row</span>
                   </div>
-                  <div>
-                    <h4 className="font-display text-base font-bold text-white">3D Cabin View</h4>
-                    <p className="text-xs text-white/60 mt-1 leading-relaxed">
-                      Preview the cabin in 3D and see your selected seat {selectedSeat} highlighted in the seat row.
-                    </p>
-                  </div>
-                </button>
+                </div>
 
-                <div className="lg:col-span-8 flex flex-col gap-3">
-                {showCabin3d && (
-                  <div className="bg-black/50 rounded-2xl p-4 border border-[#84CC16]/30">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[11px] font-bold text-[#84CC16]">3D Cabin · {selectedAc.name}</span>
-                      <span className="text-[10px] font-mono text-white/70">Selected seat {selectedSeat}</span>
-                    </div>
-                    <div className="h-48 flex items-center justify-center overflow-hidden" style={{ perspective: '1000px' }}>
-                      <div
-                        className="relative"
-                        style={{ transform: 'rotateX(56deg) rotateZ(-30deg)', transformStyle: 'preserve-3d' }}
+                {seatSpec.decks.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {seatSpec.decks.map((d, di) => (
+                      <button
+                        key={d.name}
+                        type="button"
+                        onClick={() => {
+                          setDeckIndex(di);
+                          setSection(0);
+                        }}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                          safeDeckIdx === di
+                            ? 'bg-white text-[#111827] border-white'
+                            : 'bg-[#374151] text-[#E5E7EB] border-[#6B7280] hover:bg-[#4B5563]'
+                        }`}
                       >
-                        <div
-                          className="absolute -inset-4 rounded-2xl bg-white/[0.06] border border-white/10"
-                          style={{ transform: 'translateZ(-12px)' }}
-                        />
-                        <div className="grid grid-cols-6 gap-x-3.5 gap-y-1.5" style={{ transformStyle: 'preserve-3d' }}>
-                          {Array.from({ length: 14 }).map((_, r) =>
-                            ['A', 'B', 'C', 'D', 'E', 'F'].map((col, ci) => {
-                              const seatId = `${r + 1}${col}`;
-                              const isSel = selectedSeat === seatId;
-                              const booked = ((r * 6 + ci) * 7 + section) % 3 === 0;
-                              return (
-                                <button
-                                  key={seatId}
-                                  type="button"
-                                  onClick={() => !booked && setSelectedSeat(seatId)}
-                                  style={{ transformStyle: 'preserve-3d', transform: 'translateZ(12px)' }}
-                                  className={`w-7 h-7 rounded-md flex items-center justify-center text-[8px] font-mono font-bold shadow-lg transition-colors ${
-                                    isSel
-                                      ? 'bg-[#1F5BFF] text-white ring-2 ring-white/70'
-                                      : booked
-                                        ? 'bg-purple-600/70 text-white/80'
-                                        : 'bg-white/15 text-white/80 hover:bg-white/25'
-                                  }`}
-                                >
-                                  {seatId}
-                                </button>
-                              );
-                            })
-                          )}
+                        {d.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeDeck.sections.map((s, si) => (
+                      <button
+                        key={s.name}
+                        type="button"
+                        onClick={() => setSection(si)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
+                          safeSecIdx === si
+                            ? 'bg-[#D1D5DB] text-[#111827] border-white'
+                            : 'bg-[#1F242B] text-[#E5E7EB] border-[#4B5563] hover:bg-[#374151]'
+                        }`}
+                      >
+                        {s.name} ({layoutCode(s)})
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs text-[#D1D5DB]">
+                    <button
+                      type="button"
+                      onClick={() => setSeatZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
+                      className="px-2 py-1 rounded-lg bg-[#1F242B] border border-[#4B5563] hover:bg-[#374151]"
+                    >
+                      −
+                    </button>
+                    <span className="font-mono text-[11px] w-10 text-center">{Math.round(seatZoom * 100)}%</span>
+                    <button
+                      type="button"
+                      onClick={() => setSeatZoom((z) => Math.min(1.6, +(z + 0.15).toFixed(2)))}
+                      className="px-2 py-1 rounded-lg bg-[#1F242B] border border-[#4B5563] hover:bg-[#374151]"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCabin3d((v) => !v)}
+                      className="ml-1 px-3 py-1 rounded-lg bg-[#374151] border border-[#6B7280] text-white font-semibold hover:bg-[#4B5563]"
+                    >
+                      {showCabin3d ? 'Hide 3D' : 'Show 3D'}
+                    </button>
+                  </div>
+                </div>
+
+                {showCabin3d && (
+                  <div className="bg-[#171A1F] rounded-2xl p-4 border border-white/10 overflow-hidden">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-[11px] font-bold text-[#E5E7EB]">
+                        3D Cabin · {selectedAc.name} ({layoutCode(activeSec)})
+                      </span>
+                      <span className="text-[10px] font-mono text-[#9CA3AF]">Selected {selectedSeat}</span>
+                    </div>
+                    <div className="h-44 flex items-center justify-center" style={{ perspective: '900px' }}>
+                      <div
+                        className="p-3 rounded-2xl bg-[#2D333C] border border-white/15"
+                        style={{ transform: 'rotateX(52deg) rotateZ(-22deg)' }}
+                      >
+                        <div className="flex flex-col gap-1">
+                          {previewRows.map((row) => (
+                            <div key={row} className="flex items-center justify-center">
+                              {activeSec.blocks.map((block, bi) => (
+                                <div key={bi} className={`flex gap-1 ${bi > 0 ? 'ml-3' : ''}`}>
+                                  {block.map((letter) => {
+                                    const id = `${row}${letter}`;
+                                    const booked = isBooked(row, letter);
+                                    const isSel = selectedSeat === id;
+                                    return (
+                                      <button
+                                        key={id}
+                                        type="button"
+                                        disabled={booked}
+                                        onClick={() => setSelectedSeat(id)}
+                                        className={`${isWideCabin ? 'w-5 h-4 text-[7px]' : 'w-6 h-5 text-[8px]'} rounded font-mono font-bold transition-colors ${
+                                          isSel
+                                            ? 'bg-white text-[#111827] ring-1 ring-white'
+                                            : booked
+                                              ? 'bg-[#4B5563] text-[#CBD5E1] cursor-not-allowed'
+                                              : 'bg-[#9CA3AF] text-[#111827] hover:bg-white'
+                                        }`}
+                                      >
+                                        {letter}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ))}
+                            </div>
+                          ))}
                         </div>
                       </div>
                     </div>
                   </div>
                 )}
 
-                <div className="bg-black/40 rounded-2xl p-4 border border-white/10 grid grid-cols-6 gap-2 text-center">
-                  {['A', 'B', 'C', 'D', 'E', 'F'].map((col) => (
-                    <div key={col} className="text-[10px] font-mono font-bold text-white/40 pb-1">{col}</div>
-                  ))}
-                  {Array.from({ length: 24 }).map((_, i) => {
-                    const row = Math.floor(i / 6) + 1;
-                    const col = ['A', 'B', 'C', 'D', 'E', 'F'][i % 6];
-                    const seatId = `${row}${col}`;
-                    const isSelected = selectedSeat === seatId;
-                    const isBooked = (i * 7 + section) % 3 === 0;
-
-                    return (
-                      <button
-                        key={seatId}
-                        type="button"
-                        disabled={isBooked}
-                        onClick={() => setSelectedSeat(seatId)}
-                        className={`py-2 rounded-lg text-xs font-mono font-bold transition-all ${
-                          isSelected
-                            ? 'bg-[#1F5BFF] text-white ring-2 ring-white/50 scale-105 shadow-md'
-                            : isBooked
-                              ? 'bg-purple-600/60 text-white/80 cursor-not-allowed'
-                              : 'bg-white/10 text-white hover:bg-white/20'
-                        }`}
-                      >
-                        {seatId}
-                      </button>
-                    );
-                  })}
-                </div>
+                <div className="bg-[#1F242B] rounded-2xl p-4 border border-white/10 overflow-x-auto">
+                  <div
+                    className="inline-flex flex-col gap-1.5 min-w-max origin-top-left"
+                    style={{ transform: `scale(${seatZoom})` }}
+                  >
+                    <div className="flex items-center pb-1">
+                      <span className="w-7" />
+                      {activeSec.blocks.map((block, bi) => (
+                        <div key={bi} className={`flex gap-1.5 ${bi > 0 ? 'ml-4' : ''}`}>
+                          {block.map((letter) => (
+                            <span
+                              key={letter}
+                              className={`${isWideCabin ? 'w-7' : 'w-8'} text-center text-[10px] font-mono font-bold text-[#9CA3AF]`}
+                            >
+                              {letter}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    {rows.map((row) => {
+                      const isExit = activeSec.exitRows?.includes(row);
+                      const onWing =
+                        activeSec.wingRange && row >= activeSec.wingRange[0] && row <= activeSec.wingRange[1];
+                      return (
+                        <div
+                          key={row}
+                          className={`flex items-center px-1 py-0.5 rounded ${
+                            isExit ? 'border-t border-amber-500 pt-1.5 mt-1' : ''
+                          } ${onWing ? 'border-x-2 border-[#9CA3AF]' : ''}`}
+                        >
+                          <span
+                            className={`w-7 pr-1.5 text-right text-[10px] font-mono ${
+                              isExit ? 'text-amber-400 font-bold' : 'text-[#9CA3AF]'
+                            }`}
+                          >
+                            {row}
+                          </span>
+                          {activeSec.blocks.map((block, bi) => (
+                            <div key={bi} className={`flex gap-1.5 ${bi > 0 ? 'ml-4' : ''}`}>
+                              {block.map((letter) => {
+                                const seatId = `${row}${letter}`;
+                                const booked = isBooked(row, letter);
+                                const isSel = selectedSeat === seatId;
+                                return (
+                                  <button
+                                    key={seatId}
+                                    type="button"
+                                    disabled={booked}
+                                    onClick={() => setSelectedSeat(seatId)}
+                                    title={`Seat ${seatId}${isExit ? ' (Exit Row)' : ''}${onWing ? ' (Over Wing)' : ''}`}
+                                    className={`${isWideCabin ? 'w-7 h-7 text-[10px]' : 'w-8 h-7 text-[10.5px]'} rounded-md font-mono font-bold transition-colors ${
+                                      isSel
+                                        ? 'bg-white text-[#111827] ring-2 ring-[#E5E7EB]'
+                                        : booked
+                                          ? 'bg-[#4B5563] text-[#CBD5E1] cursor-not-allowed'
+                                          : 'bg-[#9CA3AF] text-[#111827] hover:bg-white'
+                                    }`}
+                                  >
+                                    {letter}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Bottom Half: Mobile interactive mood prompt */}
-            <div className="bg-gradient-to-br from-[#1E293B] to-[#0F172A] border border-white/10 rounded-3xl p-5 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
-                  😎
-                </div>
+              <div className="bg-[#2D333C] border border-white/10 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-white/60">Selected Seat: <span className="text-[#84CC16] font-mono font-bold">{selectedSeat}</span></p>
-                  <h4 className="font-display text-sm font-bold text-white mt-0.5">What&apos;s your mood after the location?</h4>
+                  <p className="text-xs text-[#D1D5DB]">
+                    Selected Seat: <span className="text-white font-mono font-bold">{selectedSeat}</span> · {layoutCode(activeSec)}
+                  </p>
+                  {seatNotice && <p className="text-[11px] text-emerald-300 mt-0.5">{seatNotice}</p>}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-3 w-full md:w-auto">
-                <input
-                  type="text"
-                  value={mood}
-                  onChange={(e) => setMood(e.target.value)}
-                  placeholder="e.g. Excited & Ready"
-                  className="px-4 py-2.5 rounded-full bg-black/40 border border-white/20 text-xs text-white focus:outline-none focus:border-[#84CC16] flex-1 md:w-48"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    alert(`Seat ${selectedSeat} confirmed for ${selectedAc.name} with mood: "${mood}"!`);
-                    setShowSeatingModal(false);
-                  }}
-                  className="w-12 h-12 rounded-full bg-[#84CC16] hover:bg-[#65A30D] text-black flex items-center justify-center font-black shadow-lg transition-transform hover:scale-105 shrink-0"
-                  title="Confirm Seating & Mood"
-                >
-                  ✓
-                </button>
+                <div className="flex items-center gap-2 w-full md:w-auto">
+                  <input
+                    type="text"
+                    value={mood}
+                    onChange={(e) => setMood(e.target.value)}
+                    placeholder="Seat preference note"
+                    className="px-3.5 py-2 rounded-full bg-[#1F242B] border border-[#6B7280] text-xs text-white focus:outline-none focus:border-white flex-1 md:w-52"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSeatNotice(`Confirmed ${selectedSeat} (${layoutCode(activeSec)}) on ${selectedAc.name}${mood.trim() ? ` — ${mood.trim()}` : ''}`);
+                    }}
+                    className="px-5 py-2 rounded-full bg-white hover:bg-[#E5E7EB] text-[#111827] text-xs font-extrabold transition-colors shrink-0"
+                  >
+                    Confirm Seat
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

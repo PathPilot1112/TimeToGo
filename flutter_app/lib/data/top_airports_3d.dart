@@ -18,26 +18,40 @@ class Runway3D {
 
 class AircraftSpec3D {
   final String typeCode;
+  final String label;
   final double lengthM;
   final double wingspanM;
   final double fuselageWidthM;
   final double tailHeightM;
   final int engineCount;
+  final double engineDiameterM;
   final String engineType; // 'turbofan', 'turboprop', 'piston', 'fighter', 'rotor'
   final String engineMount; // 'underwing', 'rear', 'trijet', 'nose', 'rotor'
   final String tailType; // 'conventional', 't-tail', 'twin-fin'
+  final String wingletStyle; // 'none', 'sharklet', 'cant', 'raked', 'split'
+  final String upperDeck; // 'none', 'b747-hump', 'a380-full'
+  final double wingSweepDeg;
+  final bool cockpitMask;
+  final bool chevrons;
   final bool doubleDeck;
 
   const AircraftSpec3D({
     required this.typeCode,
+    this.label = '',
     required this.lengthM,
     required this.wingspanM,
     required this.fuselageWidthM,
     required this.tailHeightM,
     required this.engineCount,
+    this.engineDiameterM = 2.4,
     this.engineType = 'turbofan',
     this.engineMount = 'underwing',
     this.tailType = 'conventional',
+    this.wingletStyle = 'sharklet',
+    this.upperDeck = 'none',
+    this.wingSweepDeg = 28,
+    this.cockpitMask = false,
+    this.chevrons = false,
     this.doubleDeck = false,
   });
 }
@@ -45,37 +59,37 @@ class AircraftSpec3D {
 AircraftSpec3D resolveAircraftSpec3D(String? typeCode, {double? altM}) {
   final code = (typeCode ?? '').trim().toUpperCase();
   const table = <String, AircraftSpec3D>{
-    'A388': AircraftSpec3D(typeCode: 'A388', lengthM: 72.7, wingspanM: 79.8, fuselageWidthM: 7.1, tailHeightM: 24.1, engineCount: 4, doubleDeck: true),
-    'B748': AircraftSpec3D(typeCode: 'B748', lengthM: 76.3, wingspanM: 68.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, doubleDeck: true),
-    'B744': AircraftSpec3D(typeCode: 'B744', lengthM: 70.7, wingspanM: 64.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, doubleDeck: true),
-    'A346': AircraftSpec3D(typeCode: 'A346', lengthM: 75.4, wingspanM: 63.5, fuselageWidthM: 5.6, tailHeightM: 17.9, engineCount: 4),
-    'A343': AircraftSpec3D(typeCode: 'A343', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.9, engineCount: 4),
-    'B77W': AircraftSpec3D(typeCode: 'B77W', lengthM: 73.9, wingspanM: 64.8, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2),
-    'B772': AircraftSpec3D(typeCode: 'B772', lengthM: 63.7, wingspanM: 60.9, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2),
-    'A35K': AircraftSpec3D(typeCode: 'A35K', lengthM: 73.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2),
-    'A359': AircraftSpec3D(typeCode: 'A359', lengthM: 66.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2),
-    'B78X': AircraftSpec3D(typeCode: 'B78X', lengthM: 68.3, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2),
-    'B789': AircraftSpec3D(typeCode: 'B789', lengthM: 62.8, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2),
-    'B788': AircraftSpec3D(typeCode: 'B788', lengthM: 56.7, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 16.9, engineCount: 2),
-    'A339': AircraftSpec3D(typeCode: 'A339', lengthM: 63.7, wingspanM: 64.0, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2),
-    'A333': AircraftSpec3D(typeCode: 'A333', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2),
-    'B763': AircraftSpec3D(typeCode: 'B763', lengthM: 54.9, wingspanM: 47.6, fuselageWidthM: 5.0, tailHeightM: 15.8, engineCount: 2),
-    'MD11': AircraftSpec3D(typeCode: 'MD11', lengthM: 61.2, wingspanM: 51.7, fuselageWidthM: 6.0, tailHeightM: 17.6, engineCount: 3, engineMount: 'trijet'),
-    'B752': AircraftSpec3D(typeCode: 'B752', lengthM: 47.3, wingspanM: 38.1, fuselageWidthM: 3.8, tailHeightM: 13.6, engineCount: 2),
-    'A21N': AircraftSpec3D(typeCode: 'A21N', lengthM: 44.5, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
-    'A321': AircraftSpec3D(typeCode: 'A321', lengthM: 44.5, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
-    'A20N': AircraftSpec3D(typeCode: 'A20N', lengthM: 37.6, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
-    'A320': AircraftSpec3D(typeCode: 'A320', lengthM: 37.6, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2),
-    'B39M': AircraftSpec3D(typeCode: 'B39M', lengthM: 42.2, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2),
-    'B38M': AircraftSpec3D(typeCode: 'B38M', lengthM: 39.5, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2),
-    'B738': AircraftSpec3D(typeCode: 'B738', lengthM: 39.5, wingspanM: 35.8, fuselageWidthM: 3.8, tailHeightM: 12.5, engineCount: 2),
-    'CRJ9': AircraftSpec3D(typeCode: 'CRJ9', lengthM: 36.2, wingspanM: 24.8, fuselageWidthM: 2.7, tailHeightM: 7.5, engineCount: 2, engineMount: 'rear', tailType: 't-tail'),
-    'E190': AircraftSpec3D(typeCode: 'E190', lengthM: 36.2, wingspanM: 28.7, fuselageWidthM: 3.0, tailHeightM: 10.6, engineCount: 2),
-    'AT76': AircraftSpec3D(typeCode: 'AT76', lengthM: 27.2, wingspanM: 27.1, fuselageWidthM: 2.8, tailHeightM: 7.7, engineCount: 2, engineType: 'turboprop', tailType: 't-tail'),
-    'DH8D': AircraftSpec3D(typeCode: 'DH8D', lengthM: 32.8, wingspanM: 28.4, fuselageWidthM: 2.7, tailHeightM: 8.3, engineCount: 2, engineType: 'turboprop', tailType: 't-tail'),
-    'C172': AircraftSpec3D(typeCode: 'C172', lengthM: 8.3, wingspanM: 11.0, fuselageWidthM: 1.3, tailHeightM: 2.7, engineCount: 1, engineType: 'piston', engineMount: 'nose'),
-    'F18': AircraftSpec3D(typeCode: 'F18', lengthM: 18.3, wingspanM: 13.6, fuselageWidthM: 2.3, tailHeightM: 4.9, engineCount: 2, engineType: 'fighter', engineMount: 'rear', tailType: 'twin-fin'),
-    'H145': AircraftSpec3D(typeCode: 'H145', lengthM: 13.6, wingspanM: 11.0, fuselageWidthM: 1.9, tailHeightM: 3.9, engineCount: 2, engineType: 'rotor', engineMount: 'rotor'),
+    'A388': AircraftSpec3D(typeCode: 'A388', label: 'Airbus A380-800', lengthM: 72.7, wingspanM: 79.8, fuselageWidthM: 7.1, tailHeightM: 24.1, engineCount: 4, engineDiameterM: 3.16, wingletStyle: 'cant', upperDeck: 'a380-full', wingSweepDeg: 33.5, doubleDeck: true),
+    'B748': AircraftSpec3D(typeCode: 'B748', label: 'Boeing 747-8', lengthM: 76.3, wingspanM: 68.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, engineDiameterM: 2.86, wingletStyle: 'raked', upperDeck: 'b747-hump', wingSweepDeg: 37.5, chevrons: true, doubleDeck: true),
+    'B744': AircraftSpec3D(typeCode: 'B744', label: 'Boeing 747-400', lengthM: 70.7, wingspanM: 64.4, fuselageWidthM: 6.5, tailHeightM: 19.4, engineCount: 4, engineDiameterM: 2.65, wingletStyle: 'sharklet', upperDeck: 'b747-hump', wingSweepDeg: 37.5, doubleDeck: true),
+    'A346': AircraftSpec3D(typeCode: 'A346', label: 'Airbus A340-600', lengthM: 75.4, wingspanM: 63.5, fuselageWidthM: 5.6, tailHeightM: 17.9, engineCount: 4, engineDiameterM: 2.47, wingletStyle: 'sharklet', wingSweepDeg: 30),
+    'A343': AircraftSpec3D(typeCode: 'A343', label: 'Airbus A340-300', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.9, engineCount: 4, engineDiameterM: 1.98, wingletStyle: 'sharklet', wingSweepDeg: 30),
+    'B77W': AircraftSpec3D(typeCode: 'B77W', label: 'Boeing 777-300ER', lengthM: 73.9, wingspanM: 64.8, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2, engineDiameterM: 3.43, wingletStyle: 'raked', wingSweepDeg: 31.6),
+    'B772': AircraftSpec3D(typeCode: 'B772', label: 'Boeing 777-200ER', lengthM: 63.7, wingspanM: 60.9, fuselageWidthM: 6.2, tailHeightM: 18.5, engineCount: 2, engineDiameterM: 3.12, wingletStyle: 'none', wingSweepDeg: 31.6),
+    'A35K': AircraftSpec3D(typeCode: 'A35K', label: 'Airbus A350-1000', lengthM: 73.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2, engineDiameterM: 3.0, wingletStyle: 'cant', wingSweepDeg: 31.9, cockpitMask: true),
+    'A359': AircraftSpec3D(typeCode: 'A359', label: 'Airbus A350-900', lengthM: 66.8, wingspanM: 64.8, fuselageWidthM: 6.0, tailHeightM: 17.1, engineCount: 2, engineDiameterM: 3.0, wingletStyle: 'cant', wingSweepDeg: 31.9, cockpitMask: true),
+    'B78X': AircraftSpec3D(typeCode: 'B78X', label: 'Boeing 787-10', lengthM: 68.3, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2, engineDiameterM: 2.85, wingletStyle: 'raked', wingSweepDeg: 32.2, chevrons: true),
+    'B789': AircraftSpec3D(typeCode: 'B789', label: 'Boeing 787-9', lengthM: 62.8, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 17.0, engineCount: 2, engineDiameterM: 2.85, wingletStyle: 'raked', wingSweepDeg: 32.2, chevrons: true),
+    'B788': AircraftSpec3D(typeCode: 'B788', label: 'Boeing 787-8', lengthM: 56.7, wingspanM: 60.1, fuselageWidthM: 5.8, tailHeightM: 16.9, engineCount: 2, engineDiameterM: 2.85, wingletStyle: 'raked', wingSweepDeg: 32.2, chevrons: true),
+    'A339': AircraftSpec3D(typeCode: 'A339', label: 'Airbus A330-900neo', lengthM: 63.7, wingspanM: 64.0, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2, engineDiameterM: 2.84, wingletStyle: 'cant', wingSweepDeg: 30, cockpitMask: true),
+    'A333': AircraftSpec3D(typeCode: 'A333', label: 'Airbus A330-300', lengthM: 63.7, wingspanM: 60.3, fuselageWidthM: 5.6, tailHeightM: 16.8, engineCount: 2, engineDiameterM: 2.47, wingletStyle: 'sharklet', wingSweepDeg: 30),
+    'B763': AircraftSpec3D(typeCode: 'B763', label: 'Boeing 767-300ER', lengthM: 54.9, wingspanM: 47.6, fuselageWidthM: 5.0, tailHeightM: 15.8, engineCount: 2, engineDiameterM: 2.4, wingletStyle: 'sharklet', wingSweepDeg: 31.5),
+    'MD11': AircraftSpec3D(typeCode: 'MD11', label: 'McDonnell Douglas MD-11', lengthM: 61.2, wingspanM: 51.7, fuselageWidthM: 6.0, tailHeightM: 17.6, engineCount: 3, engineDiameterM: 2.45, engineMount: 'trijet', wingletStyle: 'sharklet', wingSweepDeg: 35),
+    'B752': AircraftSpec3D(typeCode: 'B752', label: 'Boeing 757-200', lengthM: 47.3, wingspanM: 38.1, fuselageWidthM: 3.8, tailHeightM: 13.6, engineCount: 2, engineDiameterM: 1.98, wingletStyle: 'sharklet', wingSweepDeg: 25),
+    'A21N': AircraftSpec3D(typeCode: 'A21N', label: 'Airbus A321neo', lengthM: 44.5, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2, engineDiameterM: 2.06, wingletStyle: 'sharklet', wingSweepDeg: 25, cockpitMask: true),
+    'A321': AircraftSpec3D(typeCode: 'A321', label: 'Airbus A321', lengthM: 44.5, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2, engineDiameterM: 1.74, wingletStyle: 'sharklet', wingSweepDeg: 25),
+    'A20N': AircraftSpec3D(typeCode: 'A20N', label: 'Airbus A320neo', lengthM: 37.6, wingspanM: 35.8, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2, engineDiameterM: 2.06, wingletStyle: 'sharklet', wingSweepDeg: 25, cockpitMask: true),
+    'A320': AircraftSpec3D(typeCode: 'A320', label: 'Airbus A320', lengthM: 37.6, wingspanM: 34.1, fuselageWidthM: 4.0, tailHeightM: 11.8, engineCount: 2, engineDiameterM: 1.74, wingletStyle: 'none', wingSweepDeg: 25),
+    'B39M': AircraftSpec3D(typeCode: 'B39M', label: 'Boeing 737 MAX 9', lengthM: 42.2, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2, engineDiameterM: 1.76, wingletStyle: 'split', wingSweepDeg: 25, chevrons: true),
+    'B38M': AircraftSpec3D(typeCode: 'B38M', label: 'Boeing 737 MAX 8', lengthM: 39.5, wingspanM: 35.9, fuselageWidthM: 3.8, tailHeightM: 12.3, engineCount: 2, engineDiameterM: 1.76, wingletStyle: 'split', wingSweepDeg: 25, chevrons: true),
+    'B738': AircraftSpec3D(typeCode: 'B738', label: 'Boeing 737-800', lengthM: 39.5, wingspanM: 35.8, fuselageWidthM: 3.8, tailHeightM: 12.5, engineCount: 2, engineDiameterM: 1.55, wingletStyle: 'sharklet', wingSweepDeg: 25),
+    'CRJ9': AircraftSpec3D(typeCode: 'CRJ9', label: 'Bombardier CRJ-900', lengthM: 36.2, wingspanM: 24.8, fuselageWidthM: 2.7, tailHeightM: 7.5, engineCount: 2, engineDiameterM: 1.25, engineMount: 'rear', tailType: 't-tail', wingletStyle: 'sharklet', wingSweepDeg: 24),
+    'E190': AircraftSpec3D(typeCode: 'E190', label: 'Embraer E190', lengthM: 36.2, wingspanM: 28.7, fuselageWidthM: 3.0, tailHeightM: 10.6, engineCount: 2, engineDiameterM: 1.5, wingletStyle: 'sharklet', wingSweepDeg: 23),
+    'AT76': AircraftSpec3D(typeCode: 'AT76', label: 'ATR 72-600', lengthM: 27.2, wingspanM: 27.1, fuselageWidthM: 2.8, tailHeightM: 7.7, engineCount: 2, engineDiameterM: 1.05, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4),
+    'DH8D': AircraftSpec3D(typeCode: 'DH8D', label: 'Dash 8 Q400', lengthM: 32.8, wingspanM: 28.4, fuselageWidthM: 2.7, tailHeightM: 8.3, engineCount: 2, engineDiameterM: 1.15, engineType: 'turboprop', tailType: 't-tail', wingletStyle: 'none', wingSweepDeg: 4),
+    'C172': AircraftSpec3D(typeCode: 'C172', label: 'Cessna 172', lengthM: 8.3, wingspanM: 11.0, fuselageWidthM: 1.3, tailHeightM: 2.7, engineCount: 1, engineDiameterM: 0.7, engineType: 'piston', engineMount: 'nose', wingletStyle: 'none', wingSweepDeg: 2),
+    'F18': AircraftSpec3D(typeCode: 'F18', label: 'F/A-18 Hornet', lengthM: 18.3, wingspanM: 13.6, fuselageWidthM: 2.3, tailHeightM: 4.9, engineCount: 2, engineDiameterM: 1.05, engineType: 'fighter', engineMount: 'rear', tailType: 'twin-fin', wingletStyle: 'none', wingSweepDeg: 35),
+    'H145': AircraftSpec3D(typeCode: 'H145', label: 'Airbus H145', lengthM: 13.6, wingspanM: 11.0, fuselageWidthM: 1.9, tailHeightM: 3.9, engineCount: 2, engineDiameterM: 11.0, engineType: 'rotor', engineMount: 'rotor', wingletStyle: 'none', wingSweepDeg: 0),
   };
   if (table.containsKey(code)) return table[code]!;
   if (code.startsWith('A38')) return table['A388']!;

@@ -45,6 +45,7 @@ export interface FlightRouteInfo {
   airline: AirlineInfo | null;
   origin: RouteAirport | null;
   destination: RouteAirport | null;
+  intermediateStops?: RouteAirport[];
 }
 
 const A380_TYPES = new Set(['A388', 'A380']);

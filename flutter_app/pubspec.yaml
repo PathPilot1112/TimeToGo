@@ -36,3 +36,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/boarding_pass_poster.jpg
+    - assets/widget_alert_editorial.jpg

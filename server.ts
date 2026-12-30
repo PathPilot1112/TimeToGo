@@ -1282,14 +1282,32 @@ async function startServer() {
 
       if (hexRoute && hexRoute.ok) {
         const h = (await hexRoute.json()) as { route?: string };
-        const parts = h.route?.split('-') ?? [];
-        if (parts.length === 2) {
+        const parts = (h.route?.split('-') ?? []).map((p) => p.trim().toUpperCase()).filter(Boolean);
+        if (parts.length >= 2) {
+          const enrichedStops = await Promise.all(
+            parts.map((icao) =>
+              enrichRouteEndpoint({
+                icao,
+                name: icao,
+              }),
+            ),
+          );
+          const toEndpoint = (e: (typeof enrichedStops)[number]) => ({
+            iata: e.iata,
+            icao: e.icao,
+            name: e.name,
+            city: e.municipality,
+            country: e.country_name,
+            lat: e.latitude,
+            lon: e.longitude,
+          });
           const payload = {
             callsign,
             callsignIata: null,
             airline: null,
-            origin: { iata: null, icao: parts[0], name: parts[0], city: null, country: null, lat: null, lon: null },
-            destination: { iata: null, icao: parts[1], name: parts[1], city: null, country: null, lat: null, lon: null },
+            origin: toEndpoint(enrichedStops[0]),
+            destination: toEndpoint(enrichedStops[enrichedStops.length - 1]),
+            intermediateStops: enrichedStops.slice(1, -1).map(toEndpoint),
           };
           setCached(cacheKey, payload, 1800000, null, null);
           res.json(payload);
@@ -1297,7 +1315,7 @@ async function startServer() {
         }
       }
 
-      const empty = { callsign, callsignIata: null, airline: null, origin: null, destination: null };
+      const empty = { callsign, callsignIata: null, airline: null, origin: null, destination: null, intermediateStops: [] };
       setCached(cacheKey, empty, 600000, null, null);
       res.json(empty);
     } catch {
